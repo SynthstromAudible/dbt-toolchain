@@ -59,6 +59,8 @@ def extract_target(target: BuildTarget, paths: BuildPaths, force_reextract: bool
         shift_subdir_up(package.name, dest_path.parent)
         if bundle_subdir:
             lift_bundle_subdir(dest_path, bundle_subdir)
+        if source.install_subdir:
+            sink_into_subdir(dest_path, source.install_subdir)
 
 
 def find_include_file(config_dir: Path, platform: str, arch: str, name: str) -> Path | None:
@@ -170,11 +172,22 @@ def lift_bundle_subdir(dest_path: Path, subdir: str) -> None:
     shutil.rmtree(dest_path / Path(subdir).parts[0])
 
 
-def shift_subdir_up(parent_dir: str, dest_path: Path) -> None:
-    subdir_path = dest_path / parent_dir
+def sink_into_subdir(dest_path: Path, subdir: str) -> None:
+    """Move the package's contents down into ``subdir`` (e.g. a bare ``ninja`` to ``bin/``)."""
+    children = list(dest_path.iterdir())
+    target = dest_path / subdir
+    target.mkdir(parents=True, exist_ok=True)
+    for child in children:
+        child.rename(target / child.name)
 
-    if len(list(subdir_path.iterdir())) < 2:
-        subdir = next(subdir_path.iterdir()).name
+
+def shift_subdir_up(parent_dir: str, dest_path: Path) -> None:
+    """Drop an archive's single wrapper dir; an archive of one bare file is left as is."""
+    subdir_path = dest_path / parent_dir
+    children = list(subdir_path.iterdir())
+
+    if len(children) == 1 and children[0].is_dir() and not children[0].is_symlink():
+        subdir = children[0].name
         wrong_subdir_path = subdir_path.rename(dest_path / f"{parent_dir}.wrong")
         (wrong_subdir_path / subdir).rename(subdir_path)
         wrong_subdir_path.rmdir()
@@ -219,7 +232,12 @@ def unzip_archive(
             members = [info for info in infos if selected(info.filename)]
             with tqdm(total=len(members), desc=zip_file.name, unit="files") as pbar:
                 for info in members:
-                    zip_ref.extract(info, dest_dir)
+                    extracted = zip_ref.extract(info, dest_dir)
+                    # zipfile drops permissions; restore the stored unix mode
+                    # (zips built on unix record it, e.g. ninja's exec bit).
+                    mode = (info.external_attr >> 16) & 0o777
+                    if mode and not info.is_dir():
+                        os.chmod(extracted, mode)
                     pbar.update(1)
                     pbar.refresh()
                 pbar.refresh()

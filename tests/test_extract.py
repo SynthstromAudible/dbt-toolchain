@@ -23,6 +23,41 @@ def test_shift_subdir_up_flattens_single_child(tmp_path):
     assert not (tmp_path / "pkg" / "pkg-1.0").exists()
 
 
+def test_shift_subdir_up_leaves_a_single_bare_file(tmp_path):
+    (tmp_path / "ninja-build").mkdir()
+    (tmp_path / "ninja-build" / "ninja").write_text("bin")
+
+    extract.shift_subdir_up("ninja-build", tmp_path)
+
+    assert (tmp_path / "ninja-build" / "ninja").read_text() == "bin"
+
+
+def test_extract_zip_of_bare_binary_into_install_subdir_keeps_exec_bit(tmp_path):
+    import zipfile
+
+    paths = BuildPaths.from_root(tmp_path / "work")
+    paths.cache.mkdir(parents=True)
+    src = Source(
+        name="ninja-linux",
+        url="http://example/ninja-linux.zip",
+        checksum_type="sha256",
+        checksum_url=None,
+        ext_map={"default": "zip"},
+        install_subdir="bin",
+    )
+    target = BuildTarget(Package("ninja-build", "linux", {"source": "ninja-linux"}, src), "x86_64")
+    info = zipfile.ZipInfo("ninja")
+    info.external_attr = (stat.S_IFREG | 0o755) << 16
+    with zipfile.ZipFile(paths.cache / target.cache_filename(), "w") as z:
+        z.writestr(info, "#!/bin/sh\n")
+
+    extract.extract_target(target, paths)
+
+    staged = paths.staging_dir("linux", "x86_64") / "ninja-build" / "bin" / "ninja"
+    assert staged.read_text() == "#!/bin/sh\n"
+    assert os.stat(staged).st_mode & stat.S_IXUSR
+
+
 def test_lift_bundle_subdir_promotes_nested_contents(tmp_path):
     # Post-shift macOS layout: pkg/CMake.app/Contents/{bin,share}/...
     contents = tmp_path / "cmake" / "CMake.app" / "Contents"
@@ -41,7 +76,6 @@ def test_lift_bundle_subdir_promotes_nested_contents(tmp_path):
 def test_extract_raw_binary_stages_and_sets_exec_bit(tmp_path):
     paths = BuildPaths.from_root(tmp_path / "work")
     paths.cache.mkdir(parents=True)
-    (paths.cache / "linux-x86_64-rustup-init").write_bytes(b"#!/bin/sh\n")
 
     src = Source(
         name="rust",
@@ -51,7 +85,9 @@ def test_extract_raw_binary_stages_and_sets_exec_bit(tmp_path):
         ext_map={"default": ""},
     )
     pkg = Package("rustup-init", "linux", {"source": "rust", "set-executable": True}, src)
-    extract.extract_target(BuildTarget(pkg, "x86_64"), paths)
+    target = BuildTarget(pkg, "x86_64")
+    (paths.cache / target.cache_filename()).write_bytes(b"#!/bin/sh\n")
+    extract.extract_target(target, paths)
 
     staged = paths.staging_dir("linux", "x86_64") / "rustup-init" / "rustup-init"
     assert staged.is_file()

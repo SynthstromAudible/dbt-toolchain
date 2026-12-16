@@ -76,3 +76,20 @@ def test_unknown_source_raises_config_error():
     }
     with pytest.raises(ConfigError):
         parse_config(bad)
+
+
+def test_source_parses_install_subdir():
+    raw = {
+        **RAW,
+        "sources": {
+            **RAW["sources"],
+            "ninja-mac": {
+                "url": "http://n/ninja-mac.zip",
+                "ext": {"default": "zip"},
+                "install_subdir": "bin",
+            },
+        },
+    }
+    cfg = parse_config(raw)
+    assert cfg.sources["ninja-mac"].install_subdir == "bin"
+    assert cfg.sources["xpack"].install_subdir is None

@@ -30,6 +30,7 @@ def parse_config(raw: dict[str, Any]) -> Config:
             ext_map=d.get("ext") or {},
             platform_map=d.get("platform") or {},
             bundle_subdir=d.get("bundle_subdir"),
+            install_subdir=d.get("install_subdir"),
         )
         for name, d in raw["sources"].items()
     }

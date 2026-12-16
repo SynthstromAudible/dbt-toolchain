@@ -41,7 +41,7 @@ See config.toml for list of packages and their relevant versions
 #### Arm Toolchain for Embedded (ATfE) and libstdc++
 [ATfE](https://github.com/arm/arm-toolchain) is the primary toolchain: clang, lld, the llvm binutils (objcopy, nm, readelf, size, cxxfilt), clang-format, and the compiler-rt/picolibc runtimes. It ships at `<toolchain>/atfe/`, trimmed to the `armv7a_hard_*` runtimes the Deluge's `-mcpu=cortex-a9 -mfloat-abi=hard` flags select. Those runtimes are built for VFPv3-D16, not NEON; code you compile with `-mfpu=neon-fp16` still uses NEON.
 
-From GCC only libstdc++ is used: `<toolchain>/arm-none-eabi-gcc/` keeps just the libstdc++ headers plus `libstdc++`/`libsupc++` for the `thumb/v7-a+simd/hard` multilib. libstdc++ is built with exceptions and against newlib, so a link that reaches its exception runtime needs GCC's unwinder and newlib, neither of which ships here; the firmware defines the `std::__throw_*` helpers, `operator new`/`delete` and the terminate handler itself so that never happens. `actions-support/ci-image/smoke/` is a minimal version of that link, run when the CI image is built.
+From GCC only libstdc++ is used, taken from [Arm GNU Toolchain](https://gitlab.arm.com/tooling/gnu-toolchains-for-arm) 16.2.rel1: `<toolchain>/arm-none-eabi-gcc/` keeps just the libstdc++ headers plus `libstdc++`/`libsupc++` (and the `import std` modules manifest) for the `thumb/v7-a+simd/hard` multilib. Target libraries don't depend on the host, so every toolpack stages the same x86_64-Linux-hosted archive. libstdc++ is built with exceptions and against newlib, so a link that reaches its exception runtime needs GCC's unwinder and newlib, neither of which ships here; the firmware defines the `std::__throw_*` helpers, `operator new`/`delete` and the terminate handler itself so that never happens. `actions-support/ci-image/smoke/` is a minimal version of that link, run when the CI image is built.
 
 macOS ATfE ships only as a `.dmg`. The builder unpacks it with 7-Zip 25.01 or newer (`7zz` or `7z` on `PATH`); `actions-support/dist-build/prepare.sh` installs a pinned copy.
 
@@ -49,12 +49,14 @@ macOS ATfE ships only as a `.dmg`. The builder unpacks it with 7-Zip 25.01 or ne
 ATfE's `clangd` (in `atfe/bin/`) and [clice](https://github.com/clice-io/clice) (`clice/bin/`) are both built on clang 23, matching the compiler. clang-tidy is not shipped: ATfE doesn't include it, and the alternatives are either several majors behind or a multi-GB LLVM download per host.
 
 #### Pinned checksums
-Sources that publish no checksum files (clice) are verified against SHA-256 digests pinned in `config.toml`: a package's `checksums` table, keyed `"{platform}-{arch}"`. Update the digests together with the version.
+Sources that publish no checksum files (clice, ninja) are verified against SHA-256 digests pinned in `config.toml`: a package's `checksums` table, keyed `"{platform}-{arch}"`. Update the digests together with the version.
 
 #### Include files
 `config/*.include` trim what is extracted from an archive. The builder uses the most specific of `{platform}-{arch}-{package}.include`, `{platform}-{package}.include` and `{package}.include`. One pattern per line, relative to the package directory as staged (`bin/clang`, `lib/...`); a directory keeps its whole subtree, `*` globs, a leading `!` excludes, and the last matching line wins.
 
 #### xpack OpenOCD
+OpenOCD is the only package still taken from xpack: upstream publishes no usable binaries.
+
 In order to enable support for [DelugeProbe](https://github.com/litui/delugeprobe/) and other third-party debuggers, OpenOCD will need to be used.
 
 #### Python
