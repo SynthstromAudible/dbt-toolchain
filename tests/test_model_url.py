@@ -42,3 +42,18 @@ def test_build_targets_pairs_packages_with_matching_platform():
     )
     got = {(t.platform, t.arch) for t in cfg.build_targets()}
     assert got == {("linux", "x86_64"), ("linux", "arm64"), ("win32", "x86_64")}
+
+
+def test_bundle_subdir_is_filled_from_package_details():
+    src = Source(
+        name="atfe-macos",
+        url="https://h/ATfE-{version}-Darwin-universal.{ext}",
+        checksum_type="sha256",
+        checksum_url=None,
+        ext_map={"default": "dmg"},
+        bundle_subdir="ATfE-{version}-Darwin-universal",
+    )
+    pkg = Package("atfe", "darwin", {"version": "23.1.0", "source": "atfe-macos"}, src)
+    assert BuildTarget(pkg, "arm64").bundle_subdir() == "ATfE-23.1.0-Darwin-universal"
+    no_bundle = Package("x", "linux", {"version": "1"}, _xpack_source())
+    assert BuildTarget(no_bundle, "x86_64").bundle_subdir() is None

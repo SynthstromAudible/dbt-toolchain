@@ -16,6 +16,7 @@ class Source:
     platform_map: dict[str, str] = field(default_factory=dict)
     # Nested subdir whose contents are promoted to the package root after
     # extraction — e.g. "CMake.app/Contents" for Kitware's macOS app bundle.
+    # A template: package details fill it, as they do the URL.
     bundle_subdir: str | None = None
 
 
@@ -47,6 +48,10 @@ class BuildTarget:
             ext=ext,
             **self.package.details,
         )
+
+    def bundle_subdir(self) -> str | None:
+        template = self.package.source.bundle_subdir
+        return template.format(**self.package.details) if template else None
 
     def cache_filename(self) -> str:
         return f"{self.platform}-{self.arch}-{os.path.basename(self.format_url())}"

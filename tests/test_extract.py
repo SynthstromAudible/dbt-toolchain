@@ -1,6 +1,8 @@
 import os
 import stat
+import subprocess
 import tarfile
+from pathlib import Path
 
 import pytest
 
@@ -77,24 +79,133 @@ def test_untar_archive_applies_include_filter(tmp_path):
 
 
 def test_is_included_matches_files_and_subtrees():
-    patterns = ["root/bin/cmake", "root/share"]
+    rules = [(True, "bin/cmake"), (True, "share")]
     # Exact file match.
-    assert extract._is_included("root/bin/cmake", patterns)
+    assert extract._is_included("bin/cmake", rules)
     # Everything under a directory pattern is kept.
-    assert extract._is_included("root/share/cmake-4.3/Modules/Foo.cmake", patterns)
-    assert extract._is_included("root/share", patterns)
+    assert extract._is_included("share/cmake-4.3/Modules/Foo.cmake", rules)
+    assert extract._is_included("share", rules)
     # A sibling that merely shares a name prefix is not kept (boundary-aware).
-    assert not extract._is_included("root/bin/cmake-gui", patterns)
-    assert not extract._is_included("root/shareX/thing", patterns)
+    assert not extract._is_included("bin/cmake-gui", rules)
+    assert not extract._is_included("shareX/thing", rules)
 
 
-def test_load_include_patterns_skips_blank_and_comment_lines(tmp_path):
-    inc = tmp_path / "f.include"
-    inc.write_text("# a comment\n\nContents/bin/cmake\n   \nContents/share\n")
-    assert extract._load_include_patterns(inc) == [
-        "Contents/bin/cmake",
-        "Contents/share",
+def test_is_included_last_matching_rule_wins():
+    rules = [
+        (True, "include/c++"),
+        (False, "include/c++/*/arm-none-eabi"),
+        (True, "include/c++/*/arm-none-eabi/thumb/v7-a+simd/hard"),
     ]
+    assert extract._is_included("include/c++/15.2.1/vector", rules)
+    assert not extract._is_included("include/c++/15.2.1/arm-none-eabi/bits/c++config.h", rules)
+    assert extract._is_included(
+        "include/c++/15.2.1/arm-none-eabi/thumb/v7-a+simd/hard/bits/c++config.h", rules
+    )
+    assert not extract._is_included("lib/libc.a", rules)
+
+
+def test_is_included_globs_and_exclude_only_rules():
+    # Exclude-only: everything is kept except what is excluded.
+    rules = [(False, "bin/clang-check*")]
+    assert extract._is_included("bin/clang", rules)
+    assert not extract._is_included("bin/clang-check", rules)
+    assert not extract._is_included("bin/clang-check.exe", rules)
+    assert extract._is_included("lib/libstdc++.a", [(True, "lib/libstdc++*.a")])
+
+
+def test_load_include_rules_skips_blank_and_comment_lines(tmp_path):
+    inc = tmp_path / "f.include"
+    inc.write_text("# a comment\n\nbin/cmake\n   \n!share/doc/\n")
+    assert extract._load_include_rules(inc) == [(True, "bin/cmake"), (False, "share/doc")]
+
+
+def test_payload_root_is_path_aware_without_a_wrapper_entry():
+    # ATfE's tarball has no entry for its wrapper dir; a string commonprefix
+    # would end in "/" and the filter would match nothing.
+    names = ["ATfE-1-Linux/bin/clang", "ATfE-1-Linux/bin/clangd", "ATfE-1-Linux/lib/x"]
+    assert extract._payload_root(names, None) == "ATfE-1-Linux"
+    assert extract._payload_root(names + ["other/y"], None) == ""
+
+
+def test_payload_root_includes_bundle_subdir():
+    names = ["cmake-4/CMake.app", "cmake-4/CMake.app/Contents/bin/cmake"]
+    assert extract._payload_root(names, "CMake.app/Contents") == "cmake-4/CMake.app/Contents"
+
+
+def test_find_include_file_prefers_most_specific(tmp_path):
+    assert extract.find_include_file(tmp_path, "darwin", "arm64", "pkg") is None
+    (tmp_path / "pkg.include").write_text("bin\n")
+    assert extract.find_include_file(tmp_path, "darwin", "arm64", "pkg").name == "pkg.include"
+    (tmp_path / "darwin-pkg.include").write_text("bin\n")
+    assert extract.find_include_file(tmp_path, "darwin", "arm64", "pkg").name == (
+        "darwin-pkg.include"
+    )
+    (tmp_path / "darwin-arm64-pkg.include").write_text("bin\n")
+    assert extract.find_include_file(tmp_path, "darwin", "arm64", "pkg").name == (
+        "darwin-arm64-pkg.include"
+    )
+    assert extract.find_include_file(tmp_path, "linux", "arm64", "pkg").name == "pkg.include"
+
+
+def test_untar_archive_filters_relative_to_bundle_subdir(tmp_path):
+    # Like Kitware's macOS tarball: no entry for the wrapper dir itself.
+    tar_path = tmp_path / "archive.tar"
+    with tarfile.open(tar_path, "w") as tar:
+        for rel in ("App/Contents/bin/tool", "App/Contents/bin/gui", "App/Contents/share/x"):
+            f = tmp_path / "src" / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(rel)
+            tar.add(f, arcname=f"wrap-1.0/{rel}")
+
+    include = tmp_path / "inc.txt"
+    include.write_text("bin/tool\nshare\n")
+    dest = tmp_path / "out"
+
+    extract.untar_archive(tar_path, dest, include, "App/Contents")
+
+    files = sorted(str(p.relative_to(dest)) for p in dest.rglob("*") if p.is_file())
+    assert files == ["wrap-1.0/App/Contents/bin/tool", "wrap-1.0/App/Contents/share/x"]
+
+
+def test_list_7z_files_skips_folders(monkeypatch):
+    listing = (
+        "Path = vol/pkg\nFolder = +\n\n"
+        "Path = vol/pkg/bin/clang\nFolder = -\nMode = lrwxr-xr-x\n\n"
+        "Path = vol/pkg/bin/clang-23\nFolder = -\nSize = 9\n"
+    )
+
+    def fake_run(cmd, **kwargs):
+        return subprocess.CompletedProcess(cmd, 0, stdout=listing)
+
+    monkeypatch.setattr(extract.subprocess, "run", fake_run)
+    assert extract._list_7z_files("7zz", Path("x.dmg")) == [
+        "vol/pkg/bin/clang",
+        "vol/pkg/bin/clang-23",
+    ]
+
+
+def test_find_7zip_rejects_old_versions(monkeypatch):
+    monkeypatch.setattr(extract.shutil, "which", lambda exe: f"/usr/bin/{exe}")
+
+    def fake_run(cmd, **kwargs):
+        return subprocess.CompletedProcess(cmd, 0, stdout="\n7-Zip 23.01 (x64) : Copyright\n")
+
+    monkeypatch.setattr(extract.subprocess, "run", fake_run)
+    with pytest.raises(ExtractError, match="7-Zip 25.01"):
+        extract.find_7zip()
+
+
+def test_check_links_stay_inside(tmp_path):
+    pkg = tmp_path / "pkg"
+    (pkg / "bin").mkdir(parents=True)
+    (pkg / "bin" / "clang-23").write_text("x")
+    (pkg / "bin" / "clang").symlink_to("clang-23")
+    (pkg / "bin" / "clang++").symlink_to("clang")
+    extract._check_links_stay_inside(pkg)
+
+    (pkg / "bin" / "evil").symlink_to("../../outside")
+    with pytest.raises(ExtractError, match="escapes"):
+        extract._check_links_stay_inside(pkg)
 
 
 def test_untar_archive_include_keeps_whole_subtree(tmp_path):
