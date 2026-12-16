@@ -9,8 +9,10 @@ arm-none-eabi/include/c++
 arm-none-eabi/include/c++/*/arm-none-eabi/thumb/v7-a+simd/hard
 
 # The libraries for that multilib (-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard
-# -mthumb): libstdc++, libsupc++ and their _nano/exp variants.
+# -mthumb): libstdc++, libsupc++ and their _nano/exp variants, plus the
+# modules manifest that locates bits/std.cc for `import std`.
 arm-none-eabi/lib/thumb/v7-a+simd/hard/libstdc++*.a
 arm-none-eabi/lib/thumb/v7-a+simd/hard/libsupc++*.a
+arm-none-eabi/lib/thumb/v7-a+simd/hard/libstdc++.modules.json
 
-README.md
+license.txt
