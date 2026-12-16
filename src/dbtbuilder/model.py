@@ -1,5 +1,6 @@
 """Typed, immutable domain model parsed from config.toml."""
 
+import hashlib
 import os
 from dataclasses import dataclass, field
 from typing import Any
@@ -18,6 +19,9 @@ class Source:
     # extraction — e.g. "CMake.app/Contents" for Kitware's macOS app bundle.
     # A template: package details fill it, as they do the URL.
     bundle_subdir: str | None = None
+    # Subdir of the package dir to stage the payload into — e.g. "bin" for an
+    # archive holding a bare executable that tools expect at <pkg>/bin/.
+    install_subdir: str | None = None
 
 
 @dataclass(frozen=True)
@@ -40,10 +44,12 @@ class BuildTarget:
     def format_url(self) -> str:
         source = self.package.source
         ext = source.ext_map.get(self.platform) or source.ext_map["default"]
-        platform = source.platform_map.get(self.platform) or self.platform
+        # .get(k, k), not `or`: a mapping may be "" (ninja's x86_64 Linux asset
+        # has no arch suffix).
+        platform = source.platform_map.get(self.platform, self.platform)
         return source.url.format(
             platform=platform,
-            arch=source.arch_map.get(self.arch) or self.arch,
+            arch=source.arch_map.get(self.arch, self.arch),
             name=self.package.name,
             ext=ext,
             **self.package.details,
@@ -54,7 +60,14 @@ class BuildTarget:
         return template.format(**self.package.details) if template else None
 
     def cache_filename(self) -> str:
-        return f"{self.platform}-{self.arch}-{os.path.basename(self.format_url())}"
+        """Cache name, keyed by URL: targets fetching the same URL share one download.
+
+        The basename alone can collide (every rustup-init is "rustup-init"), so
+        it is prefixed with a short digest of the full URL.
+        """
+        url = self.format_url()
+        digest = hashlib.sha256(url.encode()).hexdigest()[:12]
+        return f"{digest}-{os.path.basename(url)}"
 
 
 @dataclass(frozen=True)

@@ -28,7 +28,7 @@ def test_download_target_writes_and_verifies(http_server, tmp_path):
     paths = BuildPaths.from_root(tmp_path / "work")
     download.download_target(target, paths)
 
-    cached = paths.cache / "linux-x86_64-payload.bin"
+    cached = paths.cache / target.cache_filename()
     assert cached.is_file()
     assert cached.read_bytes() == b"toolchain-bytes"
 
@@ -81,8 +81,9 @@ def test_download_target_verifies_pinned_checksum(http_server, tmp_path):
     digest = hashlib.sha256(b"pinned-bytes").hexdigest()
     paths = BuildPaths.from_root(tmp_path / "work")
 
-    download.download_target(_pinned_target(base, {"linux-x86_64": digest}), paths)
-    assert (paths.cache / "linux-x86_64-pinned.bin").read_bytes() == b"pinned-bytes"
+    target = _pinned_target(base, {"linux-x86_64": digest})
+    download.download_target(target, paths)
+    assert (paths.cache / target.cache_filename()).read_bytes() == b"pinned-bytes"
 
 
 def test_download_target_rejects_pinned_checksum_mismatch(http_server, tmp_path):
