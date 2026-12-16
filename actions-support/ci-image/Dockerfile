@@ -59,6 +59,9 @@ RUN if [ "$TARGETARCH" = "amd64" ]; then mv /dbt/toolchain/v$DBT_VERSION/linux-a
 # still builds with the full GCC this toolpack no longer ships, so it cannot be
 # the smoke test until it moves to ATfE.
 COPY smoke/ /tmp/smoke/
+# The libraries ATfE's clang/lld link against (usually in the base image already).
+RUN apt-get update && apt-get install --yes --no-install-recommends libstdc++6 libgcc-s1 zlib1g \
+    && rm -rf /var/lib/apt/lists/*
 RUN <<SMOKE_TEST bash
   set -ex
   # We only run the compiler on amd64: under emulation it is extremely slow.
@@ -80,9 +83,10 @@ FROM ubuntu:26.04 AS final
 ARG TARGETARCH
 
 # Make sure we have git, as it's needed at runtime
-# libxml2 is required for fmt task
 # doxygen required for docs
-RUN apt-get update && apt-get install --yes --no-install-recommends git ca-certificates libxml2 doxygen curl && rm -rf /var/lib/apt/lists/*
+# ATfE's tools link libstdc++, libgcc_s and zlib; clangd also libedit
+RUN apt-get update && apt-get install --yes --no-install-recommends git ca-certificates doxygen curl \
+    libstdc++6 libgcc-s1 zlib1g libedit2 && rm -rf /var/lib/apt/lists/*
 
 # Insert the DBT itself
 COPY --from=builder /dbt /dbt
