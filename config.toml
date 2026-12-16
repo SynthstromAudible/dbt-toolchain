@@ -20,12 +20,13 @@ arch.x86_64 = "x64"
 
 [sources.python-build-standalone]
 url = "https://github.com/astral-sh/python-build-standalone/releases/download/{date}/cpython-{version}+{date}-{arch}-{platform}-install_only.{ext}"
-checksum_url = "{url}.sha256"
+# Per-asset .sha256 files were dropped upstream; one manifest covers the release.
+checksum_url = "https://github.com/astral-sh/python-build-standalone/releases/download/{date}/SHA256SUMS"
 ext.default = "tar.gz"
 arch.arm64 = "aarch64"
 platform.darwin = "apple-darwin"
 platform.linux = "unknown-linux-gnu"
-platform.win32 = "pc-windows-msvc-shared"
+platform.win32 = "pc-windows-msvc"
 
 # Arm Toolchain for Embedded: clang/lld, llvm binutils, clang-format and the
 # bare-metal runtimes. Linux and Windows ship per-arch archives; macOS ships a
@@ -92,12 +93,13 @@ arm-none-eabi-gcc = { version = "15.2.1-1.1", source = "xpack" }
 # Upstream Kitware builds (xpack was stale). macOS resolves via the cmake-macos
 # app-bundle remap. Historically watch for Windows subprocess breakage from DBT
 # (previously forced a 3.27.9-1 pin under xpack).
-cmake = { version = "4.3.3", source = { linux = "cmake-linux", darwin = "cmake-macos", win32 = "cmake-windows" } }
-openocd = { version = "0.12.0-4", source = "xpack" }
+cmake = { version = "4.5.1", source = { linux = "cmake-linux", darwin = "cmake-macos", win32 = "cmake-windows" } }
+openocd = { version = "0.12.0-7", source = "xpack" }
 ninja-build = { version = "1.13.1-1", source = "xpack" }
 
 # rustup bootstrapper; DBT runs this to install DelugeFirmware's pinned nightly.
-rustup-init = { version = "1.28.2", source = "rust", set-executable = true }
+rustup-init = { version = "1.29.3", source = "rust", set-executable = true }
 
-# pinned to this until python-rtmidi updates their precompiled binaries at https://pypi.org/project/python-rtmidi/#files
-python = { version = "3.12.8", date = "20250106", source = "python-build-standalone" }
+# Held on 3.12: python-rtmidi publishes no wheels newer than cp312 (1.5.8,
+# https://pypi.org/project/python-rtmidi/#files).
+python = { version = "3.12.16", date = "20261215", source = "python-build-standalone" }
