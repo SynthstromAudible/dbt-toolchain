@@ -1,6 +1,9 @@
 import hashlib
 
+import pytest
+
 from dbtbuilder import download
+from dbtbuilder.errors import ChecksumMismatch
 from dbtbuilder.model import BuildTarget, Package, Source
 from dbtbuilder.paths import BuildPaths
 
@@ -57,3 +60,42 @@ def test_download_target_resolves_versioned_combined_checksum(http_server, tmp_p
     cached = paths.cache / target.cache_filename()
     assert cached.is_file()
     assert cached.read_bytes() == b"combined-checksum-bytes"
+
+
+def _pinned_target(base, pins):
+    src = Source(
+        name="t",
+        url=f"{base}/pinned.bin",
+        checksum_type="sha256",
+        checksum_url=None,
+        ext_map={"default": ""},
+    )
+    return BuildTarget(
+        Package("pinned", "linux", {"source": "t", "checksums": pins}, src), "x86_64"
+    )
+
+
+def test_download_target_verifies_pinned_checksum(http_server, tmp_path):
+    base, served = http_server
+    (served / "pinned.bin").write_bytes(b"pinned-bytes")
+    digest = hashlib.sha256(b"pinned-bytes").hexdigest()
+    paths = BuildPaths.from_root(tmp_path / "work")
+
+    download.download_target(_pinned_target(base, {"linux-x86_64": digest}), paths)
+    assert (paths.cache / "linux-x86_64-pinned.bin").read_bytes() == b"pinned-bytes"
+
+
+def test_download_target_rejects_pinned_checksum_mismatch(http_server, tmp_path):
+    base, served = http_server
+    (served / "pinned.bin").write_bytes(b"tampered")
+    paths = BuildPaths.from_root(tmp_path / "work")
+
+    with pytest.raises(ChecksumMismatch):
+        download.download_target(_pinned_target(base, {"linux-x86_64": "00" * 32}), paths)
+
+
+def test_download_target_requires_a_pin_for_every_target(http_server, tmp_path):
+    base, _ = http_server
+    paths = BuildPaths.from_root(tmp_path / "work")
+    with pytest.raises(ChecksumMismatch, match="no pinned checksum for linux-x86_64"):
+        download.download_target(_pinned_target(base, {"darwin-arm64": "00" * 32}), paths)

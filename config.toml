@@ -47,6 +47,17 @@ ext.default = "dmg"
 # The image's volume is named like the payload dir inside it; lift the payload.
 bundle_subdir = "ATfE-{version}-Darwin-universal"
 
+# clice, a C++ language server built on clang (matching ATfE's major). No
+# checksum files are published, so the package pins its digests.
+[sources.clice]
+url = "https://github.com/clice-io/clice/releases/download/v{version}/clice-{version}.{arch}-{platform}.{ext}"
+ext.default = "tar.gz"
+ext.win32 = "zip"
+arch.arm64 = "aarch64"
+platform.linux = "unknown-linux-gnu"
+platform.darwin = "apple-darwin"
+platform.win32 = "w64-mingw32"
+
 [sources.rust]
 url = "https://static.rust-lang.org/rustup/archive/{version}/{arch}-{platform}/{name}{ext}"
 checksum_url = "{url}.sha256"
@@ -103,3 +114,15 @@ rustup-init = { version = "1.29.3", source = "rust", set-executable = true }
 # Held on 3.12: python-rtmidi publishes no wheels newer than cp312 (1.5.8,
 # https://pypi.org/project/python-rtmidi/#files).
 python = { version = "3.12.16", date = "20261215", source = "python-build-standalone" }
+
+# A table of its own, so it must stay last: keys after it would belong to it.
+# Pinned to stable 1.2.0 (built on clang 23); the 1.3 line is still prerelease.
+# Digests are SHA-256, keyed "{platform}-{arch}", taken from the release assets.
+[packages.clice]
+version = "1.2.0"
+source = "clice"
+checksums."linux-x86_64" = "a85066b2161cbbb254bb2ee1caf457b595328d8f6c99981b29a1484844503c3d"
+checksums."linux-arm64" = "0001e2d8b520b88d5cf6fcadaacae8a8a4a10884d4ad542d3eac20a773460267"
+checksums."darwin-x86_64" = "e16ae5a8b5c1bcc6726a3c5f1e86cc5bfdd09f63f54c59e5f9ca074bdd333750"
+checksums."darwin-arm64" = "123fcc3c3375ca4c8694fb8014dd5cbbdb0b54512a9cb912e3080fd2e3d9d84b"
+checksums."win32-x86_64" = "cdd986c7b9fa0bc7aec42a5b4138c7c8b9a60d0899d1a597814521b168efc302"
