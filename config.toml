@@ -27,16 +27,24 @@ platform.darwin = "apple-darwin"
 platform.linux = "unknown-linux-gnu"
 platform.win32 = "pc-windows-msvc-shared"
 
-[sources.clang-tools-static-binaries]
-url = "https://github.com/muttleyxd/clang-tools-static-binaries/releases/latest/download/{name}-{version}_{platform}-{arch}{ext}"
-checksum_type = "sha512"
-checksum_url = "{url_no_ext}.sha512sum"
-ext.default = ""
-ext.win32 = ".exe"
-platform.darwin = "macosx"
-platform.win32 = "windows"
-arch.arm64 = "amd64" # until https://github.com/muttleyxd/clang-tools-static-binaries/pull/54 is merged
-arch.x86_64 = "amd64"
+# Arm Toolchain for Embedded: clang/lld, llvm binutils, clang-format and the
+# bare-metal runtimes. Linux and Windows ship per-arch archives; macOS ships a
+# single universal .dmg (below), extracted with 7-Zip.
+[sources.atfe]
+url = "https://github.com/arm/arm-toolchain/releases/download/release-{version}-ATfE/ATfE-{version}-{platform}-{arch}.{ext}"
+checksum_url = "{url}.sha256"
+ext.default = "tar.xz"
+ext.win32 = "zip"
+platform.linux = "Linux"
+platform.win32 = "Windows"
+arch.arm64 = "AArch64"
+
+[sources.atfe-macos]
+url = "https://github.com/arm/arm-toolchain/releases/download/release-{version}-ATfE/ATfE-{version}-Darwin-universal.{ext}"
+checksum_url = "{url}.sha256"
+ext.default = "dmg"
+# The image's volume is named like the payload dir inside it; lift the payload.
+bundle_subdir = "ATfE-{version}-Darwin-universal"
 
 [sources.rust]
 url = "https://static.rust-lang.org/rustup/archive/{version}/{arch}-{platform}/{name}{ext}"
@@ -73,20 +81,23 @@ ext.default = "zip"
 
 
 [packages]
+# Arm's LLVM toolchain is the primary compiler: clang, lld, llvm binutils,
+# clang-format and compiler-rt/picolibc. Trimmed by config/atfe.include.
+atfe = { version = "23.1.0", source = { linux = "atfe", darwin = "atfe-macos", win32 = "atfe" } }
+
+# Only libstdc++ is used from GCC (headers + libstdc++/libsupc++ for the Deluge
+# multilib); config/arm-none-eabi-gcc.include strips everything else.
+arm-none-eabi-gcc = { version = "15.2.1-1.1", source = "xpack" }
+
 # Upstream Kitware builds (xpack was stale). macOS resolves via the cmake-macos
 # app-bundle remap. Historically watch for Windows subprocess breakage from DBT
 # (previously forced a 3.27.9-1 pin under xpack).
 cmake = { version = "4.3.3", source = { linux = "cmake-linux", darwin = "cmake-macos", win32 = "cmake-windows" } }
 openocd = { version = "0.12.0-4", source = "xpack" }
 ninja-build = { version = "1.13.1-1", source = "xpack" }
-arm-none-eabi-gcc = { version = "15.2.1-1.1", source = "xpack" }
-
-clang-format = { version = "19", source = "clang-tools-static-binaries", set-executable = true }
-#clang-tidy = { version = "19", source = "clang-tools-static-binaries" }
 
 # rustup bootstrapper; DBT runs this to install DelugeFirmware's pinned nightly.
-# See docs/superpowers/specs/2026-07-04-rust-rustup-toolchain-design.md
 rustup-init = { version = "1.28.2", source = "rust", set-executable = true }
 
 # pinned to this until python-rtmidi updates their precompiled binaries at https://pypi.org/project/python-rtmidi/#files
-python = { version = "3.12.8", date="20250106", source = "python-build-standalone" }
+python = { version = "3.12.8", date = "20250106", source = "python-build-standalone" }

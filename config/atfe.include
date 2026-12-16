@@ -1,0 +1,33 @@
+# Arm Toolchain for Embedded, every host. Patterns are relative to the package
+# root (bin/, lib/, …); the last matching line wins and a leading ! excludes.
+
+# Tools, minus ones no Deluge build uses: clang-check (~90 MB), dsymutil
+# (Mach-O debug info), the MSVC and preprocessor-only drivers (full clang
+# copies on Windows, which has no symlinks), llvm-config, the llvm-libc config
+# and the COFF/Mach-O/wasm linker personalities.
+bin
+!bin/clang-check*
+!bin/dsymutil*
+!bin/clang-cl*
+!bin/clang-cpp*
+!bin/llvm-config*
+!bin/llvmlibc.cfg
+!bin/lld-link*
+!bin/ld64.lld*
+!bin/wasm-ld*
+
+# Clang's resource dir: builtin headers (arm_neon.h, stddef.h, …).
+lib/clang
+
+# Bare-metal runtimes (compiler-rt, picolibc) for the multilib family the
+# Deluge flags select (-mcpu=cortex-a9 -mfloat-abi=hard), with and without
+# exceptions/RTTI and unaligned access, plus picolibc's shared headers. Drops
+# the other Arm cores and the AArch64 and llvm-libc runtimes, ~1 GB unpacked.
+lib/clang-runtimes/multilib.yaml
+lib/clang-runtimes/arm-none-eabi/include
+lib/clang-runtimes/arm-none-eabi/armv7a_hard_*
+
+LICENSE.txt
+THIRD-PARTY-LICENSES.txt
+third-party-licenses
+VERSION.txt

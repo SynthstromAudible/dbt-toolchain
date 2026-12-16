@@ -1,0 +1,16 @@
+# GCC is kept only for libstdc++; ATfE provides the compiler, binutils, libc
+# and compiler runtime. Target code, so the same file serves every host.
+# Patterns are relative to the package root; the last matching line wins.
+
+# libstdc++ headers, with only the Deluge multilib's configuration headers
+# (bits/c++config.h etc. exist once per multilib).
+arm-none-eabi/include/c++
+!arm-none-eabi/include/c++/*/arm-none-eabi
+arm-none-eabi/include/c++/*/arm-none-eabi/thumb/v7-a+simd/hard
+
+# The libraries for that multilib (-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard
+# -mthumb): libstdc++, libsupc++ and their _nano/exp variants.
+arm-none-eabi/lib/thumb/v7-a+simd/hard/libstdc++*.a
+arm-none-eabi/lib/thumb/v7-a+simd/hard/libsupc++*.a
+
+README.md
