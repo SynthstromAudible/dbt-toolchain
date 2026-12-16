@@ -8,7 +8,7 @@ from . import download, extract, package, wheels
 from .model import Config
 from .paths import BuildPaths
 
-_WHEEL_LIBS = ("certifi", "ansi", "setuptools==75.8.0")
+_WHEEL_LIBS = ("certifi", "ansi", "setuptools==84.2.1")
 
 
 def run_build(

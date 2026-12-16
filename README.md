@@ -2,11 +2,11 @@
 
 Scripted tooling for fetching toolchain components from multiple sources to build each zip/tarball.
 
-As of right now, Linux, Mac (darwin), and are supported on either of arm64/aarch64 or x86_64 architectures. Windows is supported on x86_64 only.
+As of right now, Linux and Mac (darwin) are supported on either of arm64/aarch64 or x86_64 architectures. Windows is supported on x86_64 only.
 
 These toolchains are installed and used by DBT in-place as "portable" or "standalone" style packages. The appropriate toolchain is installed based on which platform the scripts are run from so you should (once DBT is working) not have to download these independently.
 
-The docker workflow tests the build on amd64/x86_64 only.
+The docker workflow smoke-tests the toolchain on amd64/x86_64 only.
 
 ## Rules for making version changes (new downloadables are only pushed on a version change)
 
@@ -38,6 +38,22 @@ This is not advisable as there's no mechanism for ensuring clients download the 
 See config.toml for list of packages and their relevant versions
 
 ### Details:
+#### Arm Toolchain for Embedded (ATfE) and libstdc++
+[ATfE](https://github.com/arm/arm-toolchain) is the primary toolchain: clang, lld, the llvm binutils (objcopy, nm, readelf, size, cxxfilt), clang-format, and the compiler-rt/picolibc runtimes. It ships at `<toolchain>/atfe/`, trimmed to the `armv7a_hard_*` runtimes the Deluge's `-mcpu=cortex-a9 -mfloat-abi=hard` flags select. Those runtimes are built for VFPv3-D16, not NEON; code you compile with `-mfpu=neon-fp16` still uses NEON.
+
+From GCC only libstdc++ is used: `<toolchain>/arm-none-eabi-gcc/` keeps just the libstdc++ headers plus `libstdc++`/`libsupc++` for the `thumb/v7-a+simd/hard` multilib. libstdc++ is built with exceptions and against newlib, so a link that reaches its exception runtime needs GCC's unwinder and newlib, neither of which ships here; the firmware defines the `std::__throw_*` helpers, `operator new`/`delete` and the terminate handler itself so that never happens. `actions-support/ci-image/smoke/` is a minimal version of that link, run when the CI image is built.
+
+macOS ATfE ships only as a `.dmg`. The builder unpacks it with 7-Zip 25.01 or newer (`7zz` or `7z` on `PATH`); `actions-support/dist-build/prepare.sh` installs a pinned copy.
+
+#### Language servers and linters
+ATfE's `clangd` (in `atfe/bin/`) and [clice](https://github.com/clice-io/clice) (`clice/bin/`) are both built on clang 23, matching the compiler. clang-tidy is not shipped: ATfE doesn't include it, and the alternatives are either several majors behind or a multi-GB LLVM download per host.
+
+#### Pinned checksums
+Sources that publish no checksum files (clice) are verified against SHA-256 digests pinned in `config.toml`: a package's `checksums` table, keyed `"{platform}-{arch}"`. Update the digests together with the version.
+
+#### Include files
+`config/*.include` trim what is extracted from an archive. The builder uses the most specific of `{platform}-{arch}-{package}.include`, `{platform}-{package}.include` and `{package}.include`. One pattern per line, relative to the package directory as staged (`bin/clang`, `lib/...`); a directory keeps its whole subtree, `*` globs, a leading `!` excludes, and the last matching line wins.
+
 #### xpack OpenOCD
 In order to enable support for [DelugeProbe](https://github.com/litui/delugeprobe/) and other third-party debuggers, OpenOCD will need to be used.
 

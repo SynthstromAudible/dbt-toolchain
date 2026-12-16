@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1-labs
 # Download and unpack the toolchain on the build host architecture
-FROM --platform=$BUILDPLATFORM ubuntu:24.04 as toolchain-unpacker
+FROM --platform=$BUILDPLATFORM ubuntu:26.04 AS toolchain-unpacker
 ARG BUILDPLATFORM
 ARG DBT_VERSION
 
@@ -46,68 +46,37 @@ LOAD_TOOLCHAIN
 RUN useradd -ms /bin/bash nonroot
 
 # The build container
-FROM ubuntu:24.04 AS builder
+FROM ubuntu:26.04 AS builder
 ARG DBT_VERSION
-ARG DELUGE_SRC_ORG=synthstromaudible
-ARG DELUGE_SRC_BRANCH=main
 ARG TARGETARCH
-
-# Install tools required by DBT
-ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install --yes --no-install-recommends git curl ca-certificates
-
-# Configure user
-RUN useradd -ms /bin/bash nonroot
 
 # Copy DBT from the unpack container
 COPY --from=toolchain-unpacker /dbt/toolchain/v$DBT_VERSION/linux-$TARGETARCH/ /dbt/toolchain/v$DBT_VERSION/linux-$TARGETARCH/
 RUN if [ "$TARGETARCH" = "amd64" ]; then mv /dbt/toolchain/v$DBT_VERSION/linux-amd64 /dbt/toolchain/v$DBT_VERSION/linux-x86_64; fi
-ENV DBT_TOOLCHAIN_PATH=/dbt
-ENV DELUGE_FW_ROOT=/build
 
-# Smoke run, which both checks that the toolchain is working and installs the
-# wheels for us so we don't need to ship those in the final image.
-#
-# We don't use the native git support for `ADD` because it caches in a very
-# stupid way. This reinvents that particular wheel
-# See https://stackoverflow.com/questions/36996046/how-to-prevent-dockerfile-caching-git-clone
-RUN --mount=type=cache,target=/tmp/git_cache/ <<GIT_CHECKOUT bash
+# Smoke test: compile and link C++ for the Deluge with exactly the toolchain we
+# just built (ATfE clang/lld + GCC's libstdc++ + picolibc). Upstream firmware
+# still builds with the full GCC this toolpack no longer ships, so it cannot be
+# the smoke test until it moves to ATfE.
+COPY smoke/ /tmp/smoke/
+RUN <<SMOKE_TEST bash
   set -ex
-  git clone --branch $DELUGE_SRC_BRANCH https://github.com/$DELUGE_SRC_ORG/DelugeFirmware.git /tmp/git_cache/DelugeFirmware || true
-  cd /tmp/git_cache/DelugeFirmware/
-  # The cache mount can hold a warm clone; force the working tree to the current
-  # branch tip instead of a stale cached checkout.
-  git fetch origin $DELUGE_SRC_BRANCH
-  git reset --hard origin/$DELUGE_SRC_BRANCH
-  mkdir -p /build
-  cp -r ./* ./.git/ /build/
-GIT_CHECKOUT
-RUN <<SMOKE_BUILD bash
-  set -ex
-  cd /build
-
-  # Smoke-test firmware HEAD against exactly the toolchain we just built by
-  # forcing REQUIRED_VERSION to this toolchain's version. This lets the smoke
-  # build track the firmware branch tip without pinning a firmware commit.
-  echo "${DBT_VERSION}" > toolchain/REQUIRED_VERSION
-
-  # We only actually build on amd64 because running the compiler under
-  # emulation is extremely slow.
+  # We only run the compiler on amd64: under emulation it is extremely slow.
   case "$TARGETARCH" in
-    amd64) ./dbt build ;;
-    arm64) ./dbt configure ;;
+    amd64) /tmp/smoke/smoke.sh /dbt/toolchain/v${DBT_VERSION}/linux-x86_64 ;;
+    arm64) /dbt/toolchain/v${DBT_VERSION}/linux-arm64/atfe/bin/clang --version ;;
     *)
       echo "Unsupported TARGETARCH" $TARGETARCH
       exit 1
       ;;
   esac
-SMOKE_BUILD
-RUN rm -rf /dbt/toolchain/linux-$TARGETARCH/python/wheel/*
+  rm -rf /tmp/smoke
+SMOKE_TEST
 
 #
 # Build the final image, based on distroless
 #
-FROM ubuntu:24.04 as final
+FROM ubuntu:26.04 AS final
 ARG TARGETARCH
 
 # Make sure we have git, as it's needed at runtime

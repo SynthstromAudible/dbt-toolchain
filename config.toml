@@ -1,4 +1,4 @@
-version = 25
+version = 26
 
 [platforms]
 [platforms.linux]
@@ -20,23 +20,43 @@ arch.x86_64 = "x64"
 
 [sources.python-build-standalone]
 url = "https://github.com/astral-sh/python-build-standalone/releases/download/{date}/cpython-{version}+{date}-{arch}-{platform}-install_only.{ext}"
-checksum_url = "{url}.sha256"
+# Per-asset .sha256 files were dropped upstream; one manifest covers the release.
+checksum_url = "https://github.com/astral-sh/python-build-standalone/releases/download/{date}/SHA256SUMS"
 ext.default = "tar.gz"
 arch.arm64 = "aarch64"
 platform.darwin = "apple-darwin"
 platform.linux = "unknown-linux-gnu"
-platform.win32 = "pc-windows-msvc-shared"
+platform.win32 = "pc-windows-msvc"
 
-[sources.clang-tools-static-binaries]
-url = "https://github.com/muttleyxd/clang-tools-static-binaries/releases/latest/download/{name}-{version}_{platform}-{arch}{ext}"
-checksum_type = "sha512"
-checksum_url = "{url_no_ext}.sha512sum"
-ext.default = ""
-ext.win32 = ".exe"
-platform.darwin = "macosx"
-platform.win32 = "windows"
-arch.arm64 = "amd64" # until https://github.com/muttleyxd/clang-tools-static-binaries/pull/54 is merged
-arch.x86_64 = "amd64"
+# Arm Toolchain for Embedded: clang/lld, llvm binutils, clang-format and the
+# bare-metal runtimes. Linux and Windows ship per-arch archives; macOS ships a
+# single universal .dmg (below), extracted with 7-Zip.
+[sources.atfe]
+url = "https://github.com/arm/arm-toolchain/releases/download/release-{version}-ATfE/ATfE-{version}-{platform}-{arch}.{ext}"
+checksum_url = "{url}.sha256"
+ext.default = "tar.xz"
+ext.win32 = "zip"
+platform.linux = "Linux"
+platform.win32 = "Windows"
+arch.arm64 = "AArch64"
+
+[sources.atfe-macos]
+url = "https://github.com/arm/arm-toolchain/releases/download/release-{version}-ATfE/ATfE-{version}-Darwin-universal.{ext}"
+checksum_url = "{url}.sha256"
+ext.default = "dmg"
+# The image's volume is named like the payload dir inside it; lift the payload.
+bundle_subdir = "ATfE-{version}-Darwin-universal"
+
+# clice, a C++ language server built on clang (matching ATfE's major). No
+# checksum files are published, so the package pins its digests.
+[sources.clice]
+url = "https://github.com/clice-io/clice/releases/download/v{version}/clice-{version}.{arch}-{platform}.{ext}"
+ext.default = "tar.gz"
+ext.win32 = "zip"
+arch.arm64 = "aarch64"
+platform.linux = "unknown-linux-gnu"
+platform.darwin = "apple-darwin"
+platform.win32 = "w64-mingw32"
 
 [sources.rust]
 url = "https://static.rust-lang.org/rustup/archive/{version}/{arch}-{platform}/{name}{ext}"
@@ -73,20 +93,36 @@ ext.default = "zip"
 
 
 [packages]
+# Arm's LLVM toolchain is the primary compiler: clang, lld, llvm binutils,
+# clang-format and compiler-rt/picolibc. Trimmed by config/atfe.include.
+atfe = { version = "23.1.0", source = { linux = "atfe", darwin = "atfe-macos", win32 = "atfe" } }
+
+# Only libstdc++ is used from GCC (headers + libstdc++/libsupc++ for the Deluge
+# multilib); config/arm-none-eabi-gcc.include strips everything else.
+arm-none-eabi-gcc = { version = "15.2.1-1.1", source = "xpack" }
+
 # Upstream Kitware builds (xpack was stale). macOS resolves via the cmake-macos
 # app-bundle remap. Historically watch for Windows subprocess breakage from DBT
 # (previously forced a 3.27.9-1 pin under xpack).
-cmake = { version = "4.3.3", source = { linux = "cmake-linux", darwin = "cmake-macos", win32 = "cmake-windows" } }
-openocd = { version = "0.12.0-4", source = "xpack" }
+cmake = { version = "4.5.1", source = { linux = "cmake-linux", darwin = "cmake-macos", win32 = "cmake-windows" } }
+openocd = { version = "0.12.0-7", source = "xpack" }
 ninja-build = { version = "1.13.1-1", source = "xpack" }
-arm-none-eabi-gcc = { version = "15.2.1-1.1", source = "xpack" }
-
-clang-format = { version = "19", source = "clang-tools-static-binaries", set-executable = true }
-#clang-tidy = { version = "19", source = "clang-tools-static-binaries" }
 
 # rustup bootstrapper; DBT runs this to install DelugeFirmware's pinned nightly.
-# See docs/superpowers/specs/2026-07-04-rust-rustup-toolchain-design.md
-rustup-init = { version = "1.28.2", source = "rust", set-executable = true }
+rustup-init = { version = "1.29.3", source = "rust", set-executable = true }
 
-# pinned to this until python-rtmidi updates their precompiled binaries at https://pypi.org/project/python-rtmidi/#files
-python = { version = "3.12.8", date="20250106", source = "python-build-standalone" }
+# Held on 3.12: python-rtmidi publishes no wheels newer than cp312 (1.5.8,
+# https://pypi.org/project/python-rtmidi/#files).
+python = { version = "3.12.16", date = "20261215", source = "python-build-standalone" }
+
+# A table of its own, so it must stay last: keys after it would belong to it.
+# Pinned to stable 1.2.0 (built on clang 23); the 1.3 line is still prerelease.
+# Digests are SHA-256, keyed "{platform}-{arch}", taken from the release assets.
+[packages.clice]
+version = "1.2.0"
+source = "clice"
+checksums."linux-x86_64" = "a85066b2161cbbb254bb2ee1caf457b595328d8f6c99981b29a1484844503c3d"
+checksums."linux-arm64" = "0001e2d8b520b88d5cf6fcadaacae8a8a4a10884d4ad542d3eac20a773460267"
+checksums."darwin-x86_64" = "e16ae5a8b5c1bcc6726a3c5f1e86cc5bfdd09f63f54c59e5f9ca074bdd333750"
+checksums."darwin-arm64" = "123fcc3c3375ca4c8694fb8014dd5cbbdb0b54512a9cb912e3080fd2e3d9d84b"
+checksums."win32-x86_64" = "cdd986c7b9fa0bc7aec42a5b4138c7c8b9a60d0899d1a597814521b168efc302"

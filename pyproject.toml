@@ -8,13 +8,13 @@ version = "1.0.0"
 description = "Build tool for the Deluge Build Tool (DBT) toolchain toolpacks."
 requires-python = ">=3.12"
 dependencies = [
-    "requests==2.32.3",
-    "rich==13.9.4",
-    "tqdm==4.67.1",
+    "requests==2.34.2",
+    "rich==15.0.0",
+    "tqdm==4.70.2",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff==0.15.20"]
+dev = ["pytest>=9", "ruff==0.17.7"]
 
 [project.scripts]
 dbtbuilder = "dbtbuilder.cli:main"

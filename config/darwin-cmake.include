@@ -1,0 +1,9 @@
+# Kitware's macOS app bundle, relative to CMake.app/Contents (the bundle_subdir
+# that ends up as the package root). Keep only the CLI tools and their data: the
+# cmake/ctest/cpack binaries link system frameworks only (verified: no LC_RPATH
+# into the bundle), so dropping Qt Frameworks, PlugIns, cmake-gui, Resources and
+# docs is safe and removes most of the bundle's size.
+bin/cmake
+bin/cpack
+bin/ctest
+share
