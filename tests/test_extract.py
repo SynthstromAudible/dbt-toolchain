@@ -331,3 +331,28 @@ def test_extract_stage_into_needs_the_other_package_staged(tmp_path):
 
     with pytest.raises(ExtractError, match="atfe"):
         extract.extract_target(target, paths)
+
+
+def test_extract_bundle_subdir_named_like_its_wrapper(tmp_path):
+    # Like ATfE's macOS .dmg: the volume and the payload dir inside it share a name.
+    import zipfile
+
+    paths = BuildPaths.from_root(tmp_path / "work")
+    paths.cache.mkdir(parents=True)
+    src = Source(
+        name="vol",
+        url="http://example/Vol-1.zip",
+        checksum_type="sha256",
+        checksum_url=None,
+        ext_map={"default": "zip"},
+        bundle_subdir="Vol-1",
+    )
+    target = BuildTarget(Package("pkg", "darwin", {"source": "vol"}, src), "arm64")
+    with zipfile.ZipFile(paths.cache / target.cache_filename(), "w") as z:
+        z.writestr("Vol-1/Vol-1/bin/tool", "x")
+
+    extract.extract_target(target, paths)
+
+    staged = paths.staging_dir("darwin", "arm64") / "pkg"
+    files = sorted(str(p.relative_to(staged)) for p in staged.rglob("*") if p.is_file())
+    assert files == ["bin/tool"]

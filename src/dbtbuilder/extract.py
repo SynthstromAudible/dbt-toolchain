@@ -56,9 +56,7 @@ def extract_target(target: BuildTarget, paths: BuildPaths, force_reextract: bool
 
     if force_reextract or not dest_path.exists():
         extractor(filepath, dest_path, include_file, bundle_subdir)
-        # A bundle subdir at the archive's root (a wheel's clang_tidy/data,
-        # beside its dist-info) has no wrapper above it to drop.
-        if not (bundle_subdir and (dest_path / bundle_subdir).is_dir()):
+        if not (bundle_subdir and _bundle_at_root(dest_path, bundle_subdir)):
             shift_subdir_up(package.name, dest_path.parent)
         if bundle_subdir:
             lift_bundle_subdir(dest_path, bundle_subdir)
@@ -161,6 +159,19 @@ def _selector(
         return _is_included(name, rules)
 
     return selected
+
+
+def _bundle_at_root(dest_path: Path, subdir: str) -> bool:
+    """Whether ``subdir`` sits at the extracted archive's root, with no wrapper above it.
+
+    A wheel's ``clang_tidy/data`` does (beside its dist-info, which the include
+    file drops, leaving ``clang_tidy`` looking like a wrapper). A wrapper that
+    holds the subdir wins: ATfE's macOS volume and its payload dir share a name.
+    """
+    children = list(dest_path.iterdir())
+    if len(children) == 1 and children[0].is_dir() and (children[0] / subdir).is_dir():
+        return False
+    return (dest_path / subdir).is_dir()
 
 
 def lift_bundle_subdir(dest_path: Path, subdir: str) -> None:
