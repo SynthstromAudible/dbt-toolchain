@@ -55,8 +55,8 @@ COPY --from=toolchain-unpacker /dbt/toolchain/v$DBT_VERSION/linux-$TARGETARCH/ /
 RUN if [ "$TARGETARCH" = "amd64" ]; then mv /dbt/toolchain/v$DBT_VERSION/linux-amd64 /dbt/toolchain/v$DBT_VERSION/linux-x86_64; fi
 
 # Smoke test: compile and link C++ for the Deluge with exactly the toolchain we
-# just built (ATfE clang/lld + GCC's libstdc++ + picolibc). Upstream firmware
-# still builds with the full GCC this toolpack no longer ships, so it cannot be
+# just built (ATfE clang/lld + GCC's newlib, libgcc and libstdc++). Upstream firmware
+# still compiles with the GCC compiler this toolpack no longer ships, so it cannot be
 # the smoke test until it moves to ATfE.
 COPY smoke/ /tmp/smoke/
 # The libraries ATfE's clang/lld link against (usually in the base image already).
