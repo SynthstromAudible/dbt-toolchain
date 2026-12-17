@@ -93,3 +93,35 @@ def test_source_parses_install_subdir():
     cfg = parse_config(raw)
     assert cfg.sources["ninja-mac"].install_subdir == "bin"
     assert cfg.sources["xpack"].install_subdir is None
+
+
+RUNTIMES = {
+    "flags": ["--target=armv7a-none-eabihf", "-mcpu=cortex-a9"],
+    "recipe": ["runtimes/builtins.cmake", "src/dbtbuilder/runtimes.py"],
+    "sources": {
+        "picolibc": {
+            "url": "https://github.com/picolibc/picolibc/archive/abc.tar.gz",
+            "sha256": "00",
+            "strip": "picolibc-abc",
+        },
+    },
+}
+
+
+def test_runtimes_table_parses():
+    cfg = parse_config({**RAW, "runtimes": RUNTIMES})
+    r = cfg.runtimes
+    assert r.flags == ["--target=armv7a-none-eabihf", "-mcpu=cortex-a9"]
+    assert r.recipe_files == ["runtimes/builtins.cmake", "src/dbtbuilder/runtimes.py"]
+    assert r.sources["picolibc"].strip == "picolibc-abc"
+    assert r.sources["picolibc"].sha256 == "00"
+
+
+def test_no_runtimes_table_is_none():
+    assert parse_config(RAW).runtimes is None
+
+
+def test_runtime_source_missing_key_names_it():
+    bad = {**RUNTIMES, "sources": {"picolibc": {"url": "u", "sha256": "00"}}}
+    with pytest.raises(ConfigError, match="picolibc.*strip"):
+        parse_config({**RAW, "runtimes": bad})
