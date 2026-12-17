@@ -1,10 +1,10 @@
-"""Drive the download -> extract -> wheels -> package pipeline."""
+"""Drive the download -> extract -> runtimes -> wheels -> package pipeline."""
 
 import shutil
 
 from rich import print as rich_print
 
-from . import download, extract, package, wheels
+from . import download, extract, package, runtimes, wheels
 from .model import Config
 from .paths import BuildPaths
 
@@ -32,14 +32,18 @@ def run_build(
     paths.staging.mkdir(exist_ok=True)
 
     if only in (None, "download"):
-        rich_print(r"[bold dim]\[1/3][/bold dim] Downloading...")
+        rich_print(r"[bold dim]\[1/4][/bold dim] Downloading...")
         for target in targets:
             download.download_target(target, paths)
 
     if only in (None, "extract"):
-        rich_print(r"[bold dim]\[2/3][/bold dim] Extracting...")
+        rich_print(r"[bold dim]\[2/4][/bold dim] Extracting...")
         for target in targets:
             extract.extract_target(target, paths, force_reextract=force)
+
+    if only in (None, "runtimes") and config.runtimes is not None:
+        rich_print(r"[bold dim]\[3/4][/bold dim] Building the Deluge runtimes...")
+        runtimes.build_runtimes(config.runtimes, paths)
 
     if only in (None, "wheels"):
         for lib in _WHEEL_LIBS:
@@ -49,6 +53,6 @@ def run_build(
         if paths.dist.exists():
             shutil.rmtree(paths.dist)
         paths.dist.mkdir()
-        rich_print(r"[bold dim]\[3/3][/bold dim] Compressing toolpacks...")
+        rich_print(r"[bold dim]\[4/4][/bold dim] Compressing toolpacks...")
         for platform, arch in pairs:
             package.package_dist(config.version, platform, arch, paths)

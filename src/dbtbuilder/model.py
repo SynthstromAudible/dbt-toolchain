@@ -71,11 +71,33 @@ class BuildTarget:
 
 
 @dataclass(frozen=True)
+class RuntimeSource:
+    """A source archive the Deluge runtimes are built from, pinned by digest."""
+
+    url: str
+    sha256: str
+    # The archive's top-level directory, stripped on extraction.
+    strip: str
+
+
+@dataclass(frozen=True)
+class Runtimes:
+    """The Deluge's C and C++ runtimes, built from source with the pack's own clang."""
+
+    sources: dict[str, RuntimeSource]
+    # Target flags every runtime is compiled with: the firmware's ARCH_FLAGS plus section flags.
+    flags: list[str]
+    # Files, relative to the repo root, whose bytes key the build cache.
+    recipe_files: list[str]
+
+
+@dataclass(frozen=True)
 class Config:
     version: int
     platforms: dict[str, list[str]]
     sources: dict[str, Source]
     packages: list[Package]
+    runtimes: Runtimes | None = None
 
     def platform_arch_pairs(self) -> list[tuple[str, str]]:
         return [(p, a) for p, arches in self.platforms.items() for a in arches]

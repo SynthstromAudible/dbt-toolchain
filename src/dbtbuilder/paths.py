@@ -28,5 +28,15 @@ class BuildPaths:
     def cache(self) -> Path:
         return self.root / "cache"
 
+    @property
+    def runtimes_cache(self) -> Path:
+        """Built Deluge runtimes, one install tree per cache key, and their source archives."""
+        return self.cache / "runtimes"
+
+    @property
+    def runtimes_out(self) -> Path:
+        """This build's Deluge runtimes, copied into every pack by the package stage."""
+        return self.staging / "llvm-runtimes"
+
     def staging_dir(self, platform: str, arch: str) -> Path:
         return self.staging / f"{platform}-{arch}"

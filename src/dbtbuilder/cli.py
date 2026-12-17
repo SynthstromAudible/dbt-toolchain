@@ -35,7 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--force", action="store_true", help="re-extract even if staging exists")
     parser.add_argument(
         "--only",
-        choices=["download", "extract", "wheels", "package"],
+        choices=["download", "extract", "runtimes", "wheels", "package"],
         help="run a single build phase",
     )
     parser.add_argument("-v", "--verbose", action="store_true")

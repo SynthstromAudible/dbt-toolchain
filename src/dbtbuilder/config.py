@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from .errors import ConfigError
-from .model import Config, Package, Source
+from .model import Config, Package, Runtimes, RuntimeSource, Source
 
 
 def load_config(path: Path) -> Config:
@@ -39,7 +39,28 @@ def parse_config(raw: dict[str, Any]) -> Config:
     for name, details in raw["packages"].items():
         packages.extend(_expand_package(name, details, platforms, sources))
 
-    return Config(version=version, platforms=platforms, sources=sources, packages=packages)
+    return Config(
+        version=version,
+        platforms=platforms,
+        sources=sources,
+        packages=packages,
+        runtimes=_parse_runtimes(raw.get("runtimes")),
+    )
+
+
+def _parse_runtimes(raw: dict[str, Any] | None) -> Runtimes | None:
+    if raw is None:
+        return None
+    sources: dict[str, RuntimeSource] = {}
+    for name, d in raw.get("sources", {}).items():
+        try:
+            sources[name] = RuntimeSource(url=d["url"], sha256=d["sha256"], strip=d["strip"])
+        except KeyError as e:
+            raise ConfigError(f"runtimes source '{name}' is missing {e}") from e
+    try:
+        return Runtimes(sources=sources, flags=list(raw["flags"]), recipe_files=list(raw["recipe"]))
+    except KeyError as e:
+        raise ConfigError(f"[runtimes] is missing {e}") from e
 
 
 def _expand_package(

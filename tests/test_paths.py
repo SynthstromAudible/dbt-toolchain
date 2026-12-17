@@ -14,3 +14,9 @@ def test_paths_derive_from_root(tmp_path):
 def test_from_root_defaults_to_cwd():
     p = BuildPaths.from_root()
     assert p.root == Path.cwd().resolve()
+
+
+def test_runtimes_paths(tmp_path):
+    p = BuildPaths.from_root(tmp_path)
+    assert p.runtimes_cache == tmp_path / "cache" / "runtimes"
+    assert p.runtimes_out == tmp_path / "staging" / "llvm-runtimes"

@@ -1,6 +1,7 @@
 """Compress each staged toolchain into a dist archive with hash sidecars."""
 
 import hashlib
+import shutil
 import tarfile
 import zipfile
 from pathlib import Path
@@ -42,6 +43,13 @@ def package_dist(version: int, platform: str, arch: str, paths: BuildPaths) -> N
         return
 
     (staging / "VERSION").write_text(f"{version}\n")
+
+    # The Deluge runtimes are target code, the same for every host: each pack gets a copy.
+    shipped = staging / "llvm-runtimes"
+    if shipped.exists():
+        shutil.rmtree(shipped)
+    if paths.runtimes_out.is_dir():
+        shutil.copytree(paths.runtimes_out, shipped, symlinks=True)
 
     name = f"dbt-toolchain-{version}-{platform}-{arch}"
     if platform == "win32":

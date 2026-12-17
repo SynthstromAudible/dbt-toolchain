@@ -23,3 +23,7 @@ class ChecksumMismatch(DbtBuilderError):
 
 class ExtractError(DbtBuilderError):
     """An archive could not be extracted."""
+
+
+class RuntimesError(DbtBuilderError):
+    """The Deluge runtimes could not be built from source."""
