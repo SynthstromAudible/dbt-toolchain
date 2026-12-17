@@ -9,8 +9,12 @@ fi
 # perl provides OSX compatible "shasum"
 # zip is required for Windows packaging
 # xz-utils for the .tar.xz toolchain archives
+# meson, ninja-build and cmake build the Deluge runtimes from source
 apt-get install -y \
+  cmake \
   curl \
+  meson \
+  ninja-build \
   perl \
   zip \
   xz-utils \

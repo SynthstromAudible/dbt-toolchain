@@ -39,11 +39,14 @@ See config.toml for list of packages and their relevant versions
 
 ### Details:
 #### Arm Toolchain for Embedded (ATfE) and libstdc++
-[ATfE](https://github.com/arm/arm-toolchain) is the primary toolchain: clang, lld, the llvm binutils (objcopy, nm, readelf, size, cxxfilt) and clang-format. It ships at `<toolchain>/atfe/` without its picolibc/compiler-rt/libc++ runtimes: the Deluge links GCC's.
+[ATfE](https://github.com/arm/arm-toolchain) is the primary toolchain: clang, lld, the llvm binutils (objcopy, nm, readelf, size, cxxfilt) and clang-format. It ships at `<toolchain>/atfe/` without its picolibc/compiler-rt/libc++ runtimes: the Deluge links GCC's, or the runtimes built here (below).
 
 From GCC only the target runtimes are used, taken from [Arm GNU Toolchain](https://gitlab.arm.com/tooling/gnu-toolchains-for-arm) 16.2.rel1: `<toolchain>/arm-none-eabi-gcc/` keeps newlib, libgcc and libstdc++ (headers, libraries and the `import std` modules manifest) for the `thumb/v7-a+simd/hard` multilib. They are built against each other: libstdc++ needs newlib's `__errno`, `_impure_ptr` and `_ctype_`, and its exception runtime needs libgcc's unwinder, so none of them can be swapped for ATfE's picolibc alone. clang doesn't select GCC's Arm multilibs, so a link names them with `--sysroot`, `--gcc-toolchain`, `-L` and `--rtlib=libgcc`. Target libraries don't depend on the host, so every toolpack stages the same x86_64-Linux-hosted archive. `actions-support/ci-image/smoke/` is a minimal version of the firmware's link, with exceptions on, run when the CI image is built.
 
 macOS ATfE ships only as a `.dmg`. The builder unpacks it with 7-Zip 25.01 or newer (`7zz` or `7z` on `PATH`); `actions-support/dist-build/prepare.sh` installs a pinned copy.
+
+#### The Deluge runtimes
+`<toolchain>/llvm-runtimes/` holds the C and C++ runtimes the firmware is moving to: picolibc, compiler-rt's builtins, libunwind, libc++abi and libc++, with libc++'s `std` and `std.compat` module sources. ATfE's prebuilt runtimes are built for generic Arm targets, so these are built here from source instead, from the picolibc and arm-toolchain commits ATfE 23.1.0 names in its `VERSION.txt` (pinned with digests under `[runtimes]` in `config.toml`), with the pack's own ATfE clang and the firmware's exact target flags (Cortex-A9, NEON, hard float, Thumb). The `runtimes` build stage does it on Linux x86_64 (it needs `meson`, `ninja` and `cmake` on `PATH`) and caches the result under a digest of the pins, flags and recipe; `runtimes/README.md` describes the recipe. Every host's pack ships the same tree. `llvm-runtimes/flags.txt` lists the target flags, one per line, for the firmware to check against its own. `actions-support/ci-image/smoke/smoke-llvm.sh` links the firmware's way against them.
 
 #### Language servers and linters
 ATfE's `clangd` (in `atfe/bin/`) and [clice](https://github.com/clice-io/clice) (`clice/bin/`) are both built on clang 23, matching the compiler. clang-tidy is not shipped: ATfE doesn't include it, and the alternatives are either several majors behind or a multi-GB LLVM download per host.
