@@ -1,18 +1,35 @@
-# GCC is kept only for libstdc++; ATfE provides the compiler, binutils, libc
-# and compiler runtime. Target code, so the same file serves every host.
+# GCC's prebuilt target runtimes for the Deluge multilib: newlib, libgcc and
+# libstdc++, built against each other. ATfE provides the compiler and binutils.
+# Target code, so the same file serves every host.
 # Patterns are relative to the package root; the last matching line wins.
 
-# libstdc++ headers, with only the Deluge multilib's configuration headers
-# (bits/c++config.h etc. exist once per multilib).
-arm-none-eabi/include/c++
+# newlib's headers and libstdc++'s, with only the Deluge multilib's libstdc++
+# configuration headers (bits/c++config.h etc. exist once per multilib).
+arm-none-eabi/include
 !arm-none-eabi/include/c++/*/arm-none-eabi
 arm-none-eabi/include/c++/*/arm-none-eabi/thumb/v7-a+simd/hard
 
 # The libraries for that multilib (-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard
-# -mthumb): libstdc++, libsupc++ and their _nano/exp variants, plus the
-# modules manifest that locates bits/std.cc for `import std`.
+# -mthumb). libstdc++ is built with exceptions and against newlib: it needs
+# newlib's __errno, _impure_ptr and _ctype_, and its exception runtime needs
+# libgcc's unwinder, so those ship with it.
+#  - newlib: libc, libm, libg and their _nano variants, plus libnosys's stubs;
+#  - libstdc++, libsupc++ and their _nano/exp variants, plus the modules
+#    manifest that locates bits/std.cc for `import std`.
+arm-none-eabi/lib/thumb/v7-a+simd/hard/libc.a
+arm-none-eabi/lib/thumb/v7-a+simd/hard/libc_nano.a
+arm-none-eabi/lib/thumb/v7-a+simd/hard/libg.a
+arm-none-eabi/lib/thumb/v7-a+simd/hard/libg_nano.a
+arm-none-eabi/lib/thumb/v7-a+simd/hard/libm.a
+arm-none-eabi/lib/thumb/v7-a+simd/hard/libnosys.a
 arm-none-eabi/lib/thumb/v7-a+simd/hard/libstdc++*.a
 arm-none-eabi/lib/thumb/v7-a+simd/hard/libsupc++*.a
 arm-none-eabi/lib/thumb/v7-a+simd/hard/libstdc++.modules.json
+
+# libgcc (with the unwinder) and its crt objects for that multilib. clang's
+# --gcc-toolchain finds the GCC installation through this versioned directory.
+lib/gcc/arm-none-eabi/*/thumb/v7-a+simd/hard
+!lib/gcc/arm-none-eabi/*/thumb/v7-a+simd/hard/finclude
+!lib/gcc/arm-none-eabi/*/thumb/v7-a+simd/hard/libcaf_single.a
 
 license.txt

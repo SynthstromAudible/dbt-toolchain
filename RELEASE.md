@@ -1,7 +1,7 @@
 # Changes from v25
 
-- Add Arm Toolchain for Embedded 23.1.0 (`atfe/`) as the primary toolchain: clang, lld, llvm binutils and clang-format, with the compiler-rt/picolibc runtimes for the Deluge's Cortex-A9 hard-float multilibs
-- `arm-none-eabi-gcc/` is now libstdc++ only (headers and libraries for `thumb/v7-a+simd/hard`), from Arm GNU Toolchain 16.2.rel1 (GCC 16.2) instead of xpack 15.2.1; the GCC compiler, binutils, newlib and libgcc are gone
+- Add Arm Toolchain for Embedded 23.1.0 (`atfe/`) as the primary toolchain: clang, lld, llvm binutils and clang-format. Its picolibc/compiler-rt/libc++ runtimes are not shipped
+- `arm-none-eabi-gcc/` is now the target runtimes only (newlib, libgcc and libstdc++, headers and libraries for `thumb/v7-a+simd/hard`), from Arm GNU Toolchain 16.2.rel1 (GCC 16.2) instead of xpack 15.2.1; the GCC compiler and binutils are gone
 - Add clice 1.2.0 (`clice/`), a clang 23-based C++ language server; `clangd` 23 ships in `atfe/bin/`
 - Remove the standalone clang-format 19; use `atfe/bin/clang-format` (23.1.0), which may format some code differently
 - CMake 4.3.3 → 4.5.1
