@@ -5,7 +5,7 @@
 # --gcc-toolchain, as clang does not select GCC's Arm multilibs itself), with
 # exceptions on so libstdc++'s exception runtime and libgcc's unwinder resolve
 # too. Then check the ELF's build attributes, and that clang-tidy parses Deluge
-# code with the same headers and flags.
+# code with the same headers and flags and reads a module BMI ATfE's clang wrote.
 #
 # usage: smoke.sh <toolchain-dir for one host, e.g. /dbt/toolchain/v26/linux-x86_64>
 set -euo pipefail
@@ -61,6 +61,14 @@ grep -q "Description: AAPCS VFP" <<<"$attrs"
 # firmware's flags, and its checks fire. It exits non-zero on a compile error.
 tidy=$("$A/clang-tidy" --checks='-*,modernize-use-nullptr' "$HERE/tidy.cpp" -- \
   "${FLAGS[@]}" -std=c++23 -isystem "$G/include/c++/$CXXV/arm-none-eabi/$MULTILIB" 2>&1) \
+  || { echo "$tidy"; exit 1; }
+grep -q "\[modernize-use-nullptr\]" <<<"$tidy" || { echo "$tidy"; exit 1; }
+
+# It reads the BMIs ATfE's clang writes: only a clang-tidy from ATfE's own
+# sources does (a BMI records its compiler's language options).
+"$A/clang++" "${FLAGS[@]}" -std=c++23 --precompile "$HERE/tidy_mod.cppm" -o "$W/tidy_mod.pcm"
+tidy=$("$A/clang-tidy" --checks='-*,modernize-use-nullptr' "$HERE/tidy_use.cpp" -- \
+  "${FLAGS[@]}" -std=c++23 -fmodule-file=tidy_mod="$W/tidy_mod.pcm" 2>&1) \
   || { echo "$tidy"; exit 1; }
 grep -q "\[modernize-use-nullptr\]" <<<"$tidy" || { echo "$tidy"; exit 1; }
 "$A/clang-tidy" --version | grep -i "version"
