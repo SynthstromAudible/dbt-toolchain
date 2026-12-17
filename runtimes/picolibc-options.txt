@@ -1,0 +1,18 @@
+# picolibc's meson options for the Deluge, one per line (passed as -D<line>); # starts a comment.
+# Installed flat into the runtimes tree: no multilib directories, no GCC specs file.
+includedir=include
+libdir=lib
+specsdir=none
+multilib=false
+tests=false
+# -O2, not -Os: at size picolibc swaps its NEON memcpy and Thumb-2 memset for byte loops.
+buildtype=release
+optimization=2
+debug=false
+# One thread, no TLS: errno and the stdio state are plain globals.
+single-thread=true
+thread-local-storage=false
+# The firmware has its own startup, linker script and I/O: no crt0, no semihosting.
+picocrt=false
+picocrt-lib=false
+semihost=false

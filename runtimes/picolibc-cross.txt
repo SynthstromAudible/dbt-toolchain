@@ -1,0 +1,18 @@
+# picolibc for the Deluge: meson cross file. dbtbuilder.runtimes fills @CLANG_BIN@ (the pack's ATfE bin/)
+# and @FLAGS@ (the [runtimes] flags plus path maps, as meson array items).
+[binaries]
+c = ['@CLANG_BIN@/clang', @FLAGS@, '-nostdlib']
+cpp = ['@CLANG_BIN@/clang++', @FLAGS@, '-nostdlib']
+ar = '@CLANG_BIN@/llvm-ar'
+nm = '@CLANG_BIN@/llvm-nm'
+strip = '@CLANG_BIN@/llvm-strip'
+
+[host_machine]
+system = 'none'
+cpu_family = 'arm'
+cpu = 'arm'
+endian = 'little'
+
+[properties]
+skip_sanity_check = true
+libgcc = '-lclang_rt.builtins'
