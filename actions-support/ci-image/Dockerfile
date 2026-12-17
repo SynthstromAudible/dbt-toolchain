@@ -54,10 +54,9 @@ ARG TARGETARCH
 COPY --from=toolchain-unpacker /dbt/toolchain/v$DBT_VERSION/linux-$TARGETARCH/ /dbt/toolchain/v$DBT_VERSION/linux-$TARGETARCH/
 RUN if [ "$TARGETARCH" = "amd64" ]; then mv /dbt/toolchain/v$DBT_VERSION/linux-amd64 /dbt/toolchain/v$DBT_VERSION/linux-x86_64; fi
 
-# Smoke test: compile and link C++ for the Deluge with exactly the toolchain we
-# just built (ATfE clang/lld + GCC's newlib, libgcc and libstdc++). Upstream firmware
-# still compiles with the GCC compiler this toolpack no longer ships, so it cannot be
-# the smoke test until it moves to ATfE.
+# Smoke tests: compile and link C++ for the Deluge with exactly the toolchain we
+# just built (ATfE clang/lld), once over GCC's newlib, libgcc and libstdc++ and once
+# over the Deluge runtimes in llvm-runtimes/ (picolibc, compiler-rt, libc++).
 COPY smoke/ /tmp/smoke/
 # The libraries ATfE's clang/lld link against (usually in the base image already).
 RUN apt-get update && apt-get install --yes --no-install-recommends libstdc++6 libgcc-s1 zlib1g \
@@ -66,7 +65,10 @@ RUN <<SMOKE_TEST bash
   set -ex
   # We only run the compiler on amd64: under emulation it is extremely slow.
   case "$TARGETARCH" in
-    amd64) /tmp/smoke/smoke.sh /dbt/toolchain/v${DBT_VERSION}/linux-x86_64 ;;
+    amd64)
+      /tmp/smoke/smoke.sh /dbt/toolchain/v${DBT_VERSION}/linux-x86_64
+      /tmp/smoke/smoke-llvm.sh /dbt/toolchain/v${DBT_VERSION}/linux-x86_64
+      ;;
     arm64) /dbt/toolchain/v${DBT_VERSION}/linux-arm64/atfe/bin/clang --version ;;
     *)
       echo "Unsupported TARGETARCH" $TARGETARCH
