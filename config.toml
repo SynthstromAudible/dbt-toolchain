@@ -1,4 +1,4 @@
-version = 28
+version = 29
 
 [platforms]
 [platforms.linux]
@@ -86,6 +86,31 @@ platform.linux = "unknown-linux-gnu"
 platform.darwin = "apple-darwin"
 platform.win32 = "w64-mingw32"
 
+# clang-tidy from PyPI's clang-tidy wheels (github.com/ssciwr/clang-tidy-wheel),
+# which track LLVM releases; ATfE ships no clang-tidy. A wheel is a zip whose
+# payload sits in clang_tidy/data/. PyPI publishes no checksum files, so the
+# package pins its digests. {arch} is the wheel's platform tag, which spells
+# platform and arch together, hence one source per platform.
+[sources.clang-tidy-linux]
+url = "https://files.pythonhosted.org/packages/py2.py3/c/clang-tidy/clang_tidy-{version}-py2.py3-none-{arch}.{ext}"
+ext.default = "whl"
+arch.x86_64 = "manylinux_2_27_x86_64.manylinux_2_28_x86_64"
+arch.arm64 = "manylinux_2_26_aarch64.manylinux_2_28_aarch64"
+bundle_subdir = "clang_tidy/data"
+
+[sources.clang-tidy-macos]
+url = "https://files.pythonhosted.org/packages/py2.py3/c/clang-tidy/clang_tidy-{version}-py2.py3-none-{arch}.{ext}"
+ext.default = "whl"
+arch.x86_64 = "macosx_10_9_x86_64"
+arch.arm64 = "macosx_11_0_arm64"
+bundle_subdir = "clang_tidy/data"
+
+[sources.clang-tidy-windows]
+url = "https://files.pythonhosted.org/packages/py2.py3/c/clang-tidy/clang_tidy-{version}-py2.py3-none-{arch}.{ext}"
+ext.default = "whl"
+arch.x86_64 = "win_amd64"
+bundle_subdir = "clang_tidy/data"
+
 [sources.rust]
 url = "https://static.rust-lang.org/rustup/archive/{version}/{arch}-{platform}/{name}{ext}"
 checksum_url = "{url}.sha256"
@@ -155,6 +180,22 @@ checksums."linux-arm64" = "0001e2d8b520b88d5cf6fcadaacae8a8a4a10884d4ad542d3eac2
 checksums."darwin-x86_64" = "e16ae5a8b5c1bcc6726a3c5f1e86cc5bfdd09f63f54c59e5f9ca074bdd333750"
 checksums."darwin-arm64" = "123fcc3c3375ca4c8694fb8014dd5cbbdb0b54512a9cb912e3080fd2e3d9d84b"
 checksums."win32-x86_64" = "cdd986c7b9fa0bc7aec42a5b4138c7c8b9a60d0899d1a597814521b168efc302"
+
+# clang-tidy 23 (ATfE is clang 23), staged into atfe/bin/ so it finds ATfE's
+# builtin headers at atfe/lib/clang/23 (its resource dir is relative to its own
+# binary), the ones the compiler uses. Must come after atfe, which it stages into.
+# config/clang-tidy.include keeps bin/ (clang-tidy, clang-apply-replacements,
+# run-clang-tidy.py, clang-tidy-diff.py) and drops the wheel's own lib/clang.
+# Digests are SHA-256, keyed "{platform}-{arch}", from PyPI's JSON API.
+[packages.clang-tidy]
+version = "23.1.7"
+source = { linux = "clang-tidy-linux", darwin = "clang-tidy-macos", win32 = "clang-tidy-windows" }
+stage-into = "atfe"
+checksums."linux-x86_64" = "214aa1dc4a7ddb08b526b12019dea94735b1ed965663b05919f2ad73da1a67ed"
+checksums."linux-arm64" = "70648c5a8a452bceb6f063d8a5f14bff2dd03ab79b13bbb331909ece9044ec3c"
+checksums."darwin-x86_64" = "f9d8200f7eff62b9f66aea9efbb6641ae96d54a55ba1f2a3aee0f21113d3db88"
+checksums."darwin-arm64" = "86314492bb85505022c0ce734b19cfb1e85e0c3337974a93e8d6eed7200cf36d"
+checksums."win32-x86_64" = "c74bcd3cc490c777dce5ea3176907f19a5ff7b0fb106c5bdfbb45a2d2bb7fbe1"
 
 [packages.ninja-build]
 version = "1.13.2"
