@@ -56,11 +56,17 @@ def extract_target(target: BuildTarget, paths: BuildPaths, force_reextract: bool
 
     if force_reextract or not dest_path.exists():
         extractor(filepath, dest_path, include_file, bundle_subdir)
-        shift_subdir_up(package.name, dest_path.parent)
+        # A bundle subdir at the archive's root (a wheel's clang_tidy/data,
+        # beside its dist-info) has no wrapper above it to drop.
+        if not (bundle_subdir and (dest_path / bundle_subdir).is_dir()):
+            shift_subdir_up(package.name, dest_path.parent)
         if bundle_subdir:
             lift_bundle_subdir(dest_path, bundle_subdir)
         if source.install_subdir:
             sink_into_subdir(dest_path, source.install_subdir)
+
+    if stage_into := package.details.get("stage-into"):
+        merge_into_package(dest_path, paths.staging_dir(platform, arch) / stage_into)
 
 
 def find_include_file(config_dir: Path, platform: str, arch: str, name: str) -> Path | None:
@@ -179,6 +185,23 @@ def sink_into_subdir(dest_path: Path, subdir: str) -> None:
     target.mkdir(parents=True, exist_ok=True)
     for child in children:
         child.rename(target / child.name)
+
+
+def merge_into_package(src: Path, dest: Path) -> None:
+    """Move a staged package's files into another package's dir, then drop its own.
+
+    For tools that must sit beside another package's, as clang-tidy does in
+    ``atfe/bin/`` to find ATfE's builtin headers at ``../lib/clang/<major>``.
+    Files already in ``dest`` are replaced. The other package must be staged
+    first: config.toml lists packages in staging order.
+    """
+    if not dest.is_dir():
+        raise ExtractError(f"cannot stage {src.name} into {dest.name}: {dest} is not staged")
+    for path in sorted(p for p in src.rglob("*") if not p.is_dir()):
+        target = dest / path.relative_to(src)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        path.replace(target)
+    shutil.rmtree(src)
 
 
 def shift_subdir_up(parent_dir: str, dest_path: Path) -> None:
@@ -331,4 +354,5 @@ def extract_dmg(
     _check_links_stay_inside(dest_dir)
 
 
-_EXTRACTORS = {"zip": unzip_archive, "dmg": extract_dmg}
+# A wheel is a zip.
+_EXTRACTORS = {"zip": unzip_archive, "whl": unzip_archive, "dmg": extract_dmg}
