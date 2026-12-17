@@ -1,0 +1,4 @@
+# clang-tidy wheels, every host. Patterns are relative to the wheel's
+# clang_tidy/data/. Only the tools: the package stages into atfe/, where
+# clang-tidy uses ATfE's builtin headers, so the wheel's lib/clang is dropped.
+bin

@@ -269,3 +269,65 @@ def test_untar_archive_raises_on_corrupt_file(tmp_path):
     bad.write_text("not a tar at all")
     with pytest.raises(ExtractError):
         extract.untar_archive(bad, tmp_path / "out", tmp_path / "missing.include")
+
+
+def _wheel_target(tmp_path, details):
+    """A clang-tidy-like wheel target: payload under tidy/data/, beside its dist-info."""
+    import zipfile
+
+    paths = BuildPaths.from_root(tmp_path / "work")
+    paths.cache.mkdir(parents=True)
+    (paths.root / "config").mkdir()
+    (paths.root / "config" / "tidy.include").write_text("bin\n")
+    src = Source(
+        name="tidy-linux",
+        url="http://example/tidy-1.0-none-x86_64.whl",
+        checksum_type="sha256",
+        checksum_url=None,
+        ext_map={"default": "whl"},
+        bundle_subdir="tidy/data",
+    )
+    target = BuildTarget(
+        Package("tidy", "linux", {"source": "tidy-linux", **details}, src), "x86_64"
+    )
+    with zipfile.ZipFile(paths.cache / target.cache_filename(), "w") as z:
+        tool = zipfile.ZipInfo("tidy/data/bin/clang-tidy")
+        tool.external_attr = (stat.S_IFREG | 0o755) << 16
+        z.writestr(tool, "elf")
+        z.writestr("tidy/__init__.py", "")
+        z.writestr("tidy/data/lib/clang/23/include/stddef.h", "")
+        z.writestr("tidy-1.0.dist-info/RECORD", "")
+    return target, paths
+
+
+def test_extract_wheel_lifts_its_root_level_bundle_subdir(tmp_path):
+    target, paths = _wheel_target(tmp_path, {})
+
+    extract.extract_target(target, paths)
+
+    staged = paths.staging_dir("linux", "x86_64") / "tidy"
+    files = sorted(str(p.relative_to(staged)) for p in staged.rglob("*") if p.is_file())
+    assert files == ["bin/clang-tidy"]
+    assert os.stat(staged / "bin" / "clang-tidy").st_mode & stat.S_IXUSR
+
+
+def test_extract_stage_into_merges_into_the_other_package(tmp_path):
+    target, paths = _wheel_target(tmp_path, {"stage-into": "atfe"})
+    atfe_bin = paths.staging_dir("linux", "x86_64") / "atfe" / "bin"
+    atfe_bin.mkdir(parents=True)
+    (atfe_bin / "clang").write_text("clang")
+    (atfe_bin / "clang-tidy").write_text("stale")
+
+    extract.extract_target(target, paths)
+
+    assert (atfe_bin / "clang").read_text() == "clang"
+    assert (atfe_bin / "clang-tidy").read_text() == "elf"
+    assert os.stat(atfe_bin / "clang-tidy").st_mode & stat.S_IXUSR
+    assert not (paths.staging_dir("linux", "x86_64") / "tidy").exists()
+
+
+def test_extract_stage_into_needs_the_other_package_staged(tmp_path):
+    target, paths = _wheel_target(tmp_path, {"stage-into": "atfe"})
+
+    with pytest.raises(ExtractError, match="atfe"):
+        extract.extract_target(target, paths)
