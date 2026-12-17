@@ -4,7 +4,8 @@
 # clang/lld over GCC's newlib, libgcc and libstdc++ (named by --sysroot and
 # --gcc-toolchain, as clang does not select GCC's Arm multilibs itself), with
 # exceptions on so libstdc++'s exception runtime and libgcc's unwinder resolve
-# too. Then check the ELF's build attributes.
+# too. Then check the ELF's build attributes, and that clang-tidy parses Deluge
+# code with the same headers and flags.
 #
 # usage: smoke.sh <toolchain-dir for one host, e.g. /dbt/toolchain/v26/linux-x86_64>
 set -euo pipefail
@@ -55,4 +56,12 @@ grep -q "Description: AAPCS VFP" <<<"$attrs"
 "$A/llvm-size" "$W/smoke.elf"
 "$A/clang" --version | head -1
 "$A/clang-format" --version
+
+# clang-tidy parses Deluge code with the compiler's builtin headers and the
+# firmware's flags, and its checks fire. It exits non-zero on a compile error.
+tidy=$("$A/clang-tidy" --checks='-*,modernize-use-nullptr' "$HERE/tidy.cpp" -- \
+  "${FLAGS[@]}" -std=c++23 -isystem "$G/include/c++/$CXXV/arm-none-eabi/$MULTILIB" 2>&1) \
+  || { echo "$tidy"; exit 1; }
+grep -q "\[modernize-use-nullptr\]" <<<"$tidy" || { echo "$tidy"; exit 1; }
+"$A/clang-tidy" --version | grep -i "version"
 echo "toolchain smoke test passed"
