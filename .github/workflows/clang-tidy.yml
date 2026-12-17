@@ -1,0 +1,89 @@
+name: clang-tidy
+
+# Builds clang-tidy from ATfE's own arm-toolchain commit (config.toml's
+# [runtimes.sources.arm-toolchain]) on every host and publishes the packs as the
+# release clang-tidy-<ATfE version>, which config.toml's clang-tidy source
+# downloads. clang-tidy has to come from the compiler's exact sources to read the
+# BMIs it writes, and ATfE doesn't ship one. Run by hand after an ATfE bump,
+# before the toolchain build that uses it.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux builds in manylinux containers for ATfE's own glibc floor (2.34).
+          - host: linux-x86_64
+            runner: ubuntu-latest
+            image: quay.io/pypa/manylinux_2_34_x86_64
+          - host: linux-arm64
+            runner: ubuntu-24.04-arm
+            image: quay.io/pypa/manylinux_2_34_aarch64
+          # Universal, as ATfE's macOS build is, then thinned to one pack per arch.
+          - host: darwin
+            runner: macos-latest
+          - host: win32-x86_64
+            runner: windows-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v7
+
+      - name: Build (manylinux)
+        if: matrix.image
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w ${{ matrix.image }} bash -euo pipefail -c '
+            export PATH=/opt/python/cp312-cp312/bin:$PATH
+            python3 -m pip install --quiet --root-user-action=ignore cmake==4.5.1 ninja==1.13.2
+            python3 -I clang-tidy/build.py --host ${{ matrix.host }} --work /tmp/work --out /w/out'
+
+      - uses: actions/setup-python@v7
+        if: ${{ !matrix.image }}
+        with:
+          python-version: '3.12'
+      - name: MSVC environment
+        if: matrix.host == 'win32-x86_64'
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Build
+        if: ${{ !matrix.image }}
+        shell: bash
+        run: |
+          python -m pip install --quiet cmake==4.5.1 ninja==1.13.2
+          python -I clang-tidy/build.py --host ${{ matrix.host }} --work "$RUNNER_TEMP/work" --out out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: clang-tidy-${{ matrix.host }}
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r version commit < <(python3 -c '
+          import tomllib
+          c = tomllib.load(open("config.toml", "rb"))
+          print(c["packages"]["atfe"]["version"], c["runtimes"]["sources"]["arm-toolchain"]["strip"].rsplit("-", 1)[-1])')
+          tag="clang-tidy-$version"
+          ls -l out
+          gh release create "$tag" out/* --target "$GITHUB_SHA" --latest=false \
+            --title "clang-tidy for ATfE $version" \
+            --notes "clang-tidy and clang-apply-replacements built from arm-toolchain $commit, the commit ATfE $version is built from, so they read the BMIs its clang writes. Built by .github/workflows/clang-tidy.yml at $GITHUB_SHA; the toolchain packs ship them in atfe/bin/."
