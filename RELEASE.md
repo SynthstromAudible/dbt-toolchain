@@ -1,6 +1,4 @@
-# Changes from v27
+# Changes from v28
 
-- Add the Deluge runtimes at `llvm-runtimes/`: picolibc, compiler-rt's builtins, libunwind, libc++abi and libc++ (with the `std` and `std.compat` module sources), built from ATfE 23.1.0's own picolibc and arm-toolchain sources by the pack's ATfE clang, for the Deluge's Cortex-A9 (NEON, hard float, Thumb). Single-threaded, static, exceptions and RTTI on, libc++ hardening off; picolibc and the builtins at `-O2`, the C++ libraries at `-Os`. `llvm-runtimes/flags.txt` lists the target flags they were built with
-- `arm-none-eabi-gcc/` (newlib, libgcc, libstdc++) still ships, so the firmware can build with either set while it moves over; v29 drops it
-- The CI image smoke-tests both: `smoke.sh` over GCC's runtimes and `smoke-llvm.sh` over the new ones
-- Building the toolchain now also needs `meson`, `ninja` and `cmake` (Linux x86_64)
+- Add clang-tidy 23 (LLVM 23.1.7, from PyPI's clang-tidy wheels) in `atfe/bin/`, with `clang-apply-replacements`, `run-clang-tidy.py` and `clang-tidy-diff.py`. It uses ATfE's builtin headers (`atfe/lib/clang/23`), the same ones the compiler uses; the C and C++ library headers come from the compile flags in `compile_commands.json`
+- The CI image's `smoke.sh` runs clang-tidy over a file that uses `<arm_neon.h>` and libstdc++ with the firmware's flags
