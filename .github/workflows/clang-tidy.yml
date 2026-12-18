@@ -38,6 +38,7 @@ jobs:
         if: matrix.image
         run: |
           docker run --rm -v "$PWD:/w" -w /w ${{ matrix.image }} bash -euo pipefail -c '
+            dnf install -y -q zlib-devel
             export PATH=/opt/python/cp312-cp312/bin:$PATH
             python3 -m pip install --quiet --root-user-action=ignore cmake==4.5.1 ninja==1.13.2
             python3 -I clang-tidy/build.py --host ${{ matrix.host }} --work /tmp/work --out /w/out'

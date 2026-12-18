@@ -12,11 +12,16 @@ set(LLVM_TARGETS_TO_BUILD AArch64;ARM CACHE STRING "")
 set(LLVM_DEFAULT_TARGET_TRIPLE aarch64-unknown-linux-gnu CACHE STRING "")
 set(LLVM_APPEND_VC_REV OFF CACHE BOOL "")
 
+# zlib as ATfE's clang has it: a clang with zlib (and no zstd) compresses the
+# source buffers it embeds in a BMI, and a reader without zlib rejects them as
+# malformed. ATfE's Linux and macOS clang link zlib; its Windows clang doesn't,
+# so build.py turns it off there. FORCE_ON fails the configure without zlib.
+set(LLVM_ENABLE_ZLIB FORCE_ON CACHE STRING "")
+set(LLVM_ENABLE_ZSTD OFF CACHE BOOL "")
+
 # Host dependencies ATfE turns off, and the ones a lint tool doesn't need.
 set(LLVM_ENABLE_TERMINFO OFF CACHE BOOL "")
-set(LLVM_ENABLE_ZSTD OFF CACHE BOOL "")
 set(LLVM_ENABLE_LIBXML2 OFF CACHE BOOL "")
-set(LLVM_ENABLE_ZLIB OFF CACHE BOOL "")
 set(LLVM_ENABLE_LIBEDIT OFF CACHE BOOL "")
 set(LLVM_ENABLE_LIBPFM OFF CACHE BOOL "")
 set(LLVM_ENABLE_BINDINGS OFF CACHE BOOL "")
@@ -29,8 +34,8 @@ set(CLANG_INCLUDE_TESTS OFF CACHE BOOL "")
 set(CLANG_INCLUDE_DOCS OFF CACHE BOOL "")
 set(CLANG_TOOLS_EXTRA_INCLUDE_DOCS OFF CACHE BOOL "")
 
-# Self-contained binaries: libstdc++ and libgcc linked in on Linux, the static
-# C runtime on Windows.
+# Self-contained binaries: libstdc++ linked in on Linux, the static C runtime on
+# Windows. zlib stays the system's libz, as ATfE's is.
 set(LLVM_STATIC_LINK_CXX_STDLIB ON CACHE BOOL "")
 set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded CACHE STRING "")
 

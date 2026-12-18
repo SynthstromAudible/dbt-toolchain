@@ -10,8 +10,9 @@ So clang-tidy is built here from the arm-toolchain commit ATfE names in its `VER
 `config.toml` pins under `[runtimes.sources.arm-toolchain]` for the runtimes:
 
 - `clang-tidy.cmake` configures LLVM as ATfE does where it matters to the tool (projects, targets,
-  default triple, no VCS revision in the version), turns everything else off and links the host
-  runtimes statically.
+  default triple, no VCS revision in the version, and zlib: ATfE's Linux and macOS clang compress the
+  source buffers in their BMIs, which a reader without zlib rejects), turns everything else off and
+  links the C++ runtime statically.
 - `build.py` fetches and verifies the source, builds `clang-tidy` and `clang-apply-replacements`, and
   packs them with `run-clang-tidy.py`, `clang-tidy-diff.py` and the licence as
   `clang-tidy-<ATfE version>-<platform>-<arch>.tar.xz` (`.zip` on Windows), each with a `.sha256`.
