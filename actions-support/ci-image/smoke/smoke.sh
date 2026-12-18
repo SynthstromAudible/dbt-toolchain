@@ -65,8 +65,11 @@ tidy=$("$A/clang-tidy" --checks='-*,modernize-use-nullptr' "$HERE/tidy.cpp" -- \
 grep -q "\[modernize-use-nullptr\]" <<<"$tidy" || { echo "$tidy"; exit 1; }
 
 # It reads the BMIs ATfE's clang writes: only a clang-tidy from ATfE's own
-# sources does (a BMI records its compiler's language options).
-"$A/clang++" "${FLAGS[@]}" -std=c++23 --precompile "$HERE/tidy_mod.cppm" -o "$W/tidy_mod.pcm"
+# sources does (a BMI records its compiler's language options), built with
+# zlib as ATfE's clang is. Embedding every file makes the BMI carry source
+# buffers, which a clang with zlib compresses.
+"$A/clang++" "${FLAGS[@]}" -std=c++23 -Xclang -fmodules-embed-all-files \
+  --precompile "$HERE/tidy_mod.cppm" -o "$W/tidy_mod.pcm"
 tidy=$("$A/clang-tidy" --checks='-*,modernize-use-nullptr' "$HERE/tidy_use.cpp" -- \
   "${FLAGS[@]}" -std=c++23 -fmodule-file=tidy_mod="$W/tidy_mod.pcm" 2>&1) \
   || { echo "$tidy"; exit 1; }
