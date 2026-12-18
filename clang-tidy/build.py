@@ -102,6 +102,9 @@ def build(src: Path, build_dir: Path, host: str, commit: str) -> None:
     ]
     if host == "darwin":
         args.append("-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64")
+    if host.startswith("win32"):
+        # ATfE's Windows clang has no zlib, so its BMIs are never compressed.
+        args.append("-DLLVM_ENABLE_ZLIB=OFF")
     run(args)
     run(["cmake", "--build", str(build_dir), "--target", *TARGETS])
 
